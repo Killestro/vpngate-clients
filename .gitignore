@@ -1,0 +1,24 @@
+# Third-party reference material: cloned repos, the 56 MB installer, feed samples.
+# Keep reference/README.md (the index) in version control; ignore the bulk.
+reference/*
+!reference/README.md
+
+# Generated at runtime
+configs/
+logs/
+*.log
+state.json
+.vpngate/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
