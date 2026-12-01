@@ -4,7 +4,7 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4)
-![Version: 1.0.1](https://img.shields.io/badge/version-1.0.1-green)
+![Version: 1.1.0](https://img.shields.io/badge/version-1.1.0-green)
 
 > **VPNGate relays are run by volunteers, and their traffic is visible to whoever operates the node.** Use this for geo-restricted browsing and for unblocking sites — not for banking, logins, or anything you would not route through a stranger's server.
 
@@ -12,10 +12,16 @@
 
 ## What it does
 
-- **Finds a relay for you.** Filter by country (or not), probe the best candidates by real TCP latency, rank them, connect.
+- **Finds a relay for you.** Pick a country — or leave *Fastest (any country)* — probe the best candidates by real TCP latency, rank them, connect.
+- **Stays in your country.** The Overview country picker keeps automatic connects and failover inside that country. If no relay there is usable it falls back to the fastest relay anywhere and tells you so.
 - **Proves it worked.** Connected means three facts read from Windows: the virtual adapter has an IPv4 address, the lowest-metric default route is on that adapter, and the egress IP differs from the pre-connect baseline.
-- **Stays connected.** A watchdog re-checks the tunnel, blacklists dead relays, and fails over to the next best one without you touching anything.
-- **Lives in the notification area.** Closing the window hides it; the tray has quick settings, the current IP, and Windows toast notifications on connect, disconnect, failover and error.
+- **Stays connected.** A watchdog re-checks the tunnel, blacklists dead relays, and fails over to the next best one without you touching anything. Every switch raises a Windows notification naming the new country and whether it stayed in the same one or moved.
+- **Sorts and refreshes itself.** Click any heading on the Relays page to sort, click again to reverse. A spinner and the last-updated time show every feed refresh, the toolbar counts all relays and the matches, and every row carries its country flag and uptime. The list reloads on its own every minute; **Auto** in the toolbar turns that off.
+- **Moves to a faster relay when one appears.** **Refresh & connect fastest** refreshes the feed and measures relays, then switches only when another relay is at least 15% faster; if the current relay is still the best, nothing reconnects and no notification appears. **Auto switch to fastest** does the same check periodically while connected (off by default).
+- **Fits the way you work.** The navigation rail collapses to icons and remembers it, Settings sits apart at the bottom with About inside it, and the primary and secondary highlight colours are yours to choose. The default is a dark window with green highlights; notifications can be silenced without hiding in-app messages.
+- **Lives in the notification area.** The tray icon is green while connected and red while not. Closing the window hides it silently; the tray has quick settings, the current IP, and Windows toasts on connect, switch, disconnect and error.
+- **Checks for updates.** The About panel in Settings reports the running version and asks GitHub for the latest release, on startup if you leave the setting on.
+- **Keeps secrets out of sight.** Connection details mask the server, IPs, route and log path until you press **Show details**.
 - **Checks for leaks.** Reports the resolvers each adapter uses (with a real DNS query) and measures IPv6 egress — the common hole in a SoftEther tunnel.
 - **Installs like a normal Windows app.** A single setup exe, Start menu and desktop shortcuts, an entry in Apps & features, and a real uninstaller.
 
@@ -29,8 +35,8 @@ Grab the latest from the [**Releases page**](../../releases):
 
 | Asset | What it is |
 |---|---|
-| `VPnGate-Setup-1.0.1.exe` | The installer (~37 MB). Recommended |
-| `VPnGate-1.0.1-portable.zip` | The same app as a folder, for running without installing |
+| `VPnGate-Setup-1.1.0.exe` | The installer (~37 MB). Recommended |
+| `VPnGate-1.1.0-portable.zip` | The same app as a folder, for running without installing |
 | `SHA256SUMS.txt` | Checksums for both |
 
 ### Before you install
@@ -41,7 +47,7 @@ Grab the latest from the [**Releases page**](../../releases):
 
 ### Install
 
-1. Run `VPnGate-Setup-1.0.1.exe`.
+1. Run `VPnGate-Setup-1.1.0.exe`.
 2. Choose **All users** (`C:\Program Files\VPnGate`, asks for Administrator once) or **Just me** (`%LOCALAPPDATA%\Programs\VPnGate`, no prompt).
 3. Pick shortcuts and whether to start with Windows, then **Install**.
 
@@ -61,9 +67,9 @@ The main window has four pages:
 
 | Page | What is there |
 |---|---|
-| **Overview** | Connection state, current relay and country, adapter and egress IP, uptime, connect/disconnect, live download and upload graphs, stay-connected switch |
-| **Relays** | The feed table with a country filter and sort, measured ping for every node, and connect to any row |
-| **Settings** | Every configuration key as a validated form |
+| **Overview** | Connection state with the country flag, current relay, a country picker, adapter and egress IP, uptime, connect/disconnect, **Refresh & connect fastest**, auto-switch and stay-connected switches, live download and upload graphs, and connection details that stay masked until **Show details** |
+| **Relays** | Country flags, the feed table with a country filter, click-to-sort columns including uptime, measured ping for every node, all-relay and matching counts, last-updated time, automatic refresh, and connect to any row |
+| **Settings** | Appearance (primary and secondary colours), connection, relay selection and auto switching, feed, close button, notifications, update checks, and the About panel with version, credits and **Check for updates** |
 | **Diagnostics** | Preflight checks, the DNS/IPv6 leak report, and IPv6 blocking |
 
 The tray icon (right-click) gives you the things you actually change:
@@ -71,7 +77,7 @@ The tray icon (right-click) gives you the things you actually change:
 ```
 VPnGate | Connected - Japan 219.100.37.6:443
 IP 10.236.11.42
-Disconnect                        <- default item
+Disconnect                        <- default item (asks first)
 Reconnect on a new relay
 Quick settings >  Start with Windows             [x]
                   Stay connected (auto-failover) [x]
@@ -80,10 +86,12 @@ Quick settings >  Start with Windows             [x]
 Check for leaks
 Open log folder
 Open VPnGate
-Quit
+Quit                              <- asks, disconnects, restores, exits
 ```
 
-Closing the window hides it to the tray, as every VPN client does. **Quit** is explicit and leaves the tunnel up — the SoftEther service owns it, exactly like the command line.
+The rail collapses to icons with the arrow at its top; the choice is remembered. Settings is the last item, separated from Overview, Relays and Diagnostics.
+
+By default closing the window hides it to the tray, silently, as every VPN client does. Set **Settings → Close button** to *Quit and disconnect* if you would rather have the X end the session: it warns first, stops the watchdog, disconnects SoftEther, restores the IPv4 default route and reverses any IPv6 change before exiting. The tray **Quit** does the same, and both warn first. The tray dot is green while the tunnel is up and red while it is not.
 
 ---
 
@@ -155,6 +163,13 @@ Defaults live in `vpngate/config.py`. Override any key in `config.json`:
 | `blacklist_ttl` | `900` | seconds a failed relay is skipped |
 | `watchdog_interval` / `watchdog_failures` | `10` / `2` | how often to check, and how many bad checks trigger failover |
 | `stay_connected` | `true` | keep watching and failing over after a connect |
+| `home_country` | `""` | country for automatic connects and failover; empty means fastest anywhere |
+| `close_action` | `"tray"` | X button: `"tray"` hides, `"quit"` warns, disconnects and restores the host |
+| `auto_refresh_feed` / `auto_refresh_interval` | `true` / `60` | refresh the Relays page automatically, and how often in seconds |
+| `check_updates` | `true` | ask GitHub for a newer release once on startup |
+| `primary_color` / `secondary_color` | `"#42c983"` / `"#4c9aff"` | highlight colours (`#rrggbb`); the dark background is fixed |
+| `silent_notifications` | `false` | suppress every Windows toast; in-app messages still appear |
+| `auto_switch_fastest` / `fastest_check_interval` | `false` / `300` | periodically check whether a faster relay exists, and how often in seconds (minimum 60) |
 | `block_ipv6` | `false` | make IPv6 blocking the default |
 | `nic_name` / `account_name` / `hub` | `"VPN"` / `"autovpn"` / `"VPNGATE"` | the SoftEther objects VPnGate uses |
 | `vpncmd_path` | `null` | explicit `vpncmd.exe` or its folder |
@@ -188,7 +203,7 @@ Outputs, all in `dist/` (gitignored):
 |---|---|
 | `dist/VPnGate/VPnGate.exe` | the app, one folder — a tray app that unpacks itself on every start would be slower and more fragile |
 | `dist/VPnGate/Uninstall VPnGate.exe` | the uninstaller that ships in the install folder and is what Apps & features runs |
-| `dist/VPnGate-Setup-1.0.1.exe` | the installer, one file, carrying the folder above |
+| `dist/VPnGate-Setup-1.1.0.exe` | the installer, one file, carrying the folder above |
 
 Useful switches on a built copy:
 
@@ -196,7 +211,7 @@ Useful switches on a built copy:
 dist\VPnGate\VPnGate.exe --selftest     # open, wait for the page, exercise the API, exit
 dist\VPnGate\VPnGate.exe --minimized     # start in the tray
 dist\VPnGate\VPnGate.exe --uninstall     # remove this installation (asks first)
-dist\VPnGate-Setup-1.0.1.exe --dry-run   # print the install plan, change nothing
+dist\VPnGate-Setup-1.1.0.exe --dry-run   # print the install plan, change nothing
 ```
 
 ### Releasing
@@ -204,8 +219,8 @@ dist\VPnGate-Setup-1.0.1.exe --dry-run   # print the install plan, change nothin
 Releases are built by GitHub Actions on any `v*` tag: it builds the app, uninstaller and installer on `windows-latest`, packages a portable zip, writes `SHA256SUMS.txt`, and publishes the release using the notes in `docs/releases/<version>.md`. The running history of what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 ```
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 ---
@@ -246,9 +261,10 @@ vpngate/            the application
   tray.py           Win32 tray icon, native quick settings, toasts (ctypes)
   autostart.py      start with Windows (HKCU Run)
   setup.py          install / repair / uninstall: files, shortcuts, registry, firewall
-  web/              the UI: index.html, app.css, app.js, logo.svg
+  web/              the UI: index.html, app.css, app.js, logo.svg, flags/ (bundled country PNGs)
   gui.py            the original Tkinter window (ui --classic)
   traffic.py        per-adapter byte counters and rate meter
+  updates.py        GitHub release lookup for the About panel
 packaging/          build sources: build_exe.py, installer.py, uninstaller, icon generator
 docs/               PLAN.md (design and milestones), progress.md (engineering log), releases/
 ```
@@ -259,6 +275,7 @@ docs/               PLAN.md (design and milestones), progress.md (engineering lo
 
 - **Done** — headless CLI with region and latency selection, verified connect, watchdog with failover, DNS/IPv6 leak check.
 - **Done** — WebView2 desktop client: tray with quick settings, Windows toasts, start with Windows, installer, repair, uninstaller.
+- **Done** — country-pinned connects with fallback and switch notifications, sortable and self-refreshing relay feed, fastest-relay switching, country flags, collapsible navigation, theme colours, silent notifications, close-to-quit with graceful restore, tray status colours, and About inside Settings.
 - **Next** — Android, driving OpenVPN for Android behind the same `TunnelDriver` seam.
 - **Not planned for v1** — kill switch, a dedicated Windows service, multi-hop, WireGuard.
 
@@ -280,7 +297,7 @@ VPnGate is an independent client. It is **not affiliated with, endorsed by, or s
 
 **Use it lawfully.** VPN use is restricted or illegal in some countries, and using a VPN can breach the terms of the services you reach through it. Both are your responsibility. The software is provided under the MIT license, without warranty of any kind, and you use it at your own risk.
 
-**No telemetry.** The app contacts only `vpngate.net` (relay list), its jsDelivr mirror if the site is unreachable, and a public-IP endpoint (`api.ipify.org`, `ifconfig.me`, `icanhazip.com`) to verify that traffic really leaves through the tunnel. It has no analytics, no crash reporting and no accounts; settings and logs stay on your PC.
+**No telemetry.** The app contacts only `vpngate.net` (relay list), its jsDelivr mirror if the site is unreachable, a public-IP endpoint (`api.ipify.org`, `ifconfig.me`, `icanhazip.com`) to verify that traffic really leaves through the tunnel, and `api.github.com` when an update check runs. It has no analytics, no crash reporting and no accounts; settings and logs stay on your PC.
 
 ## License
 

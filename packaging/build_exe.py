@@ -111,6 +111,7 @@ def build_app() -> Path:
         "--add-data", f"{ROOT / 'vpngate' / 'web'};vpngate/web",
         "--add-data", f"{ROOT / 'vpngate' / 'icon.ico'};vpngate",
         "--add-data", f"{ROOT / 'vpngate' / 'icon-active.ico'};vpngate",
+        "--add-data", f"{ROOT / 'vpngate' / 'icon-offline.ico'};vpngate",
         "--collect-all", "webview",
         "--hidden-import", "clr_loader",
         "--hidden-import", "pythonnet",
