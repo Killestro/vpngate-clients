@@ -1,41 +1,273 @@
-# vpngate-autoconnect
+# VPnGate
 
-A Windows PC app that auto-connects to the fastest working **VPNGate** free relay — pick a country or let it choose, connect, stay connected, and fail over to another server when the current one dies.
+**A Windows VPN client for VPNGate.** It finds a working free relay, connects to it, verifies the tunnel from the operating system rather than from the VPN tool's own status text, and switches relays automatically when the one it is on dies.
 
-**Status:** planning. No application code yet.
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4)
+![Version: 1.0.0](https://img.shields.io/badge/version-1.0.0-green)
 
-- **Tunnel engine:** SoftEther VPN Client, driven by `vpncmd`
-- **Supervisor:** Python 3.14, standard library only (no pip, no venv)
-- **Phase 1:** headless CLI (manual + latency/region auto-selection)
-- **Later:** PC tray UI, then an Android app
+> **VPNGate relays are run by volunteers, and their traffic is visible to whoever operates the node.** Use this for geo-restricted browsing and for unblocking sites — not for banking, logins, or anything you would not route through a stranger's server.
 
-> ⚠️ VPNGate relays are run by volunteers. Traffic is visible to whoever operates the node. Don't use this for banking, logins, or anything you wouldn't route through a stranger's server.
+---
 
-## Docs
+## What it does
 
-| Path | What |
+- **Finds a relay for you.** Filter by country (or not), probe the best candidates by real TCP latency, rank them, connect.
+- **Proves it worked.** Connected means three facts read from Windows: the virtual adapter has an IPv4 address, the lowest-metric default route is on that adapter, and the egress IP differs from the pre-connect baseline.
+- **Stays connected.** A watchdog re-checks the tunnel, blacklists dead relays, and fails over to the next best one without you touching anything.
+- **Lives in the notification area.** Closing the window hides it; the tray has quick settings, the current IP, and Windows toast notifications on connect, disconnect, failover and error.
+- **Checks for leaks.** Reports the resolvers each adapter uses (with a real DNS query) and measures IPv6 egress — the common hole in a SoftEther tunnel.
+- **Installs like a normal Windows app.** A single setup exe, Start menu and desktop shortcuts, an entry in Apps & features, and a real uninstaller.
+
+The tunnel itself is the **SoftEther VPN Client**, driven through its own `vpncmd.exe`. The app around it is **Python, standard library only** — no pip at runtime, no venv, no dependency rot.
+
+---
+
+## Download and install
+
+Grab the latest from the [**Releases page**](../../releases):
+
+| Asset | What it is |
 |---|---|
-| [`docs/PLAN.md`](docs/PLAN.md) | The full build plan: verified facts, architecture, connect lifecycle, CLI surface, milestones M0–M8, risks, mobile strategy, prior-art index |
-| [`reference/README.md`](reference/README.md) | Index of the downloaded prior art (12 repos, with licenses and what each is used for), the SoftEther command reference, and feed samples |
+| `VPnGate-Setup-1.0.0.exe` | The installer (~37 MB). Recommended |
+| `VPnGate-1.0.0-portable.zip` | The same app as a folder, for running without installing |
+| `SHA256SUMS.txt` | Checksums for both |
 
-## Repo layout
+### Before you install
+
+1. **Windows 10 or 11, x64.**
+2. **SoftEther VPN Client 4.44 build 9807** — the tunnel driver. Download the VPNGate-packaged client from [vpngate.net](https://www.vpngate.net/en/download.aspx) and install it first. VPnGate drives it; it does not ship it.
+3. **WebView2 runtime** — included with Windows 11 and current Windows 10. If it is missing, the app says so and can fall back to your browser.
+
+### Install
+
+1. Run `VPnGate-Setup-1.0.0.exe`.
+2. Choose **All users** (`C:\Program Files\VPnGate`, asks for Administrator once) or **Just me** (`%LOCALAPPDATA%\Programs\VPnGate`, no prompt).
+3. Pick shortcuts and whether to start with Windows, then **Install**.
+
+The setup exe knows what is already on the PC. On a second run it shows the installed version and how many of its files are still intact, and offers **Repair** (restore missing or damaged files), **Update** (when the setup is newer) or **Uninstall** — instead of blindly reinstalling.
+
+> **SmartScreen:** the build is not code-signed, so Windows may show "Windows protected your PC". Click **More info → Run anyway**, or check the SHA-256 against `SHA256SUMS.txt` first.
+
+### Uninstall
+
+Use **Settings → Apps → Installed apps → VPnGate → Uninstall**, or run `Uninstall VPnGate.exe` in the install folder. Both remove the files, shortcuts, registry entry and any IPv6 firewall rule the app added. Your settings and logs in `%LOCALAPPDATA%\VPnGate` are kept unless you ask for a full removal.
+
+---
+
+## Using the app
+
+The main window has four pages:
+
+| Page | What is there |
+|---|---|
+| **Overview** | Connection state, current relay and country, adapter and egress IP, uptime, connect/disconnect, live download and upload graphs, stay-connected switch |
+| **Relays** | The feed table with a country filter and sort, measured ping for every node, and connect to any row |
+| **Settings** | Every configuration key as a validated form |
+| **Diagnostics** | Preflight checks, the DNS/IPv6 leak report, and IPv6 blocking |
+
+The tray icon (right-click) gives you the things you actually change:
 
 ```
-docs/PLAN.md          the plan (the artifact of record)
-reference/            third-party reference material — gitignored except its README
-  README.md             index: repo, license, what we take from it
-  docs/                 SoftEther vpncmd §6.5 command reference (html + txt)
-  samples/              live VPNGate CSV feed + live HTML host table
-  installers/           SoftEther VPN Client 4.44 build 9807 + VPNGate plugin
-vpngate/              the application (M2 onward)
+VPnGate | Connected - Japan 219.100.37.6:443
+IP 10.236.11.42
+Disconnect                        <- default item
+Reconnect on a new relay
+Quick settings >  Start with Windows             [x]
+                  Stay connected (auto-failover) [x]
+                  Block IPv6 leaks               [x]
+                  Preferred country > Japan [JP] (42)
+Check for leaks
+Open log folder
+Open VPnGate
+Quit
 ```
 
-## Before anything runs
+Closing the window hides it to the tray, as every VPN client does. **Quit** is explicit and leaves the tunnel up — the SoftEther service owns it, exactly like the command line.
 
-The SoftEther VPN Client on this machine is a broken leftover: no `sevpnclient` service, a ghost "VPN - VPN Client" adapter, and a `vpncmd` stub in `System32` that refuses to run. **M0** in the plan is the clean reinstall:
+---
+
+## Command line
+
+The same engine is available as a CLI. From the repository root, with Python 3.10 or newer:
 
 ```
-reference\installers\vpngate-client\vpngate-client-v4.44-9807-rtm-2025.04.16.exe
+py -3 -m vpngate ui                        # the app: window + tray icon
+py -3 -m vpngate connect --country JP      # connect to Japan, leave the tunnel up
+py -3 -m vpngate connect --fastest --watch # keep the best relay up, fail over as needed
+py -3 -m vpngate status                    # what is connected, and is it verified
+py -3 -m vpngate leak                      # DNS and IPv6 leak check
+py -3 -m vpngate disconnect                # tear down and restore the host
 ```
 
-Then confirm the client's own `vpncmd` answers `NicList` / `AccountList`.
+| Command | Purpose |
+|---|---|
+| `doctor` | Read-only preflight: Administrator, the `sevpnclient` service, the real `vpncmd.exe`, the virtual NIC, accounts, the live feed, the egress baseline |
+| `servers` | Feed health: source, cache age, node count, how many publish a SoftEther port, per-country counts |
+| `list` | Candidate table straight from the feed, no probing (`--country`, `--limit`, `--sort`) |
+| `test` | Probed latency table: the minimum of N TCP handshakes to each node's SoftEther port |
+| `connect` | Manual (`--server N|IP[:PORT]`), by country, `--fastest`, `--interactive`, and `--watch` for the watchdog with failover |
+| `status` | Current state as a panel, a live panel (`--watch`) or JSON |
+| `leak` | Per-adapter resolvers with real DNS answers, IPv6 egress, `--block-ipv6` / `--unblock-ipv6` |
+| `disconnect` | Idempotent teardown; restores the IPv4 default route and any IPv6 binding it changed |
+| `ui` | The desktop app (`--classic` for the original Tkinter window, `--minimized` to start in the tray) |
+
+Every reporting command has `--json`, and `-h` on any command lists its flags in full.
+
+**Exit codes:** `0` success, `1` failed (no reachable node, verification failed, a leak was found, a fatal `doctor` check), `3` unavailable (for example `leak` while disconnected), `130` interrupted.
+
+---
+
+## How a server is chosen
+
+1. **Filter** — SoftEther port known, country match, not excluded, fast enough, not crowded, not blacklisted.
+2. **Shortlist** — the best `--top` nodes by VPNGate's own score.
+3. **Probe** — concurrent TCP connects to the SoftEther port; the fastest handshake wins.
+4. **Rank** — measured latency, then a preference for port 443, then fewer sessions, then score.
+5. **Connect** — one reusable SoftEther account retargeted per node, with the service's own retry enabled.
+6. **Verify** — from the OS: adapter IPv4, lowest-metric default route on the adapter, egress IP changed from the baseline.
+7. **Fail over** — a failed connect or a failed watchdog check blacklists that relay and moves to the next candidate.
+
+`vpncmd` status text is **never parsed** — it is localized and unreliable. Two measured properties of VPNGate shape the design: it pushes a full tunnel itself (no route or DNS fixups), and its relays exit through a shared NAT pool, so the egress IP usually differs from the server IP. That is reported, never required.
+
+### DNS and IPv6
+
+Measured on a verified session: **DNS is clean** — the hub pushes its own resolvers, which become the lowest-metric ones. **IPv6 leaks** — SoftEther 4.44 pushes no IPv6, so IPv6 traffic leaves outside the tunnel. Use `--block-ipv6` on the CLI, or **Block IPv6 leaks** in the app, to disable IPv6 on physical adapters that hold a global address; `disconnect` puts it back. It needs Administrator and is never switched on implicitly.
+
+---
+
+## Configuration
+
+Defaults live in `vpngate/config.py`. Override any key in `config.json`:
+
+- installed app: `%LOCALAPPDATA%\VPnGate\config.json`
+- from source: `.vpngate/config.json`
+
+| Key | Default | Effect |
+|---|---|---|
+| `preferred_countries` | `[]` | used when no country is given; empty means any |
+| `exclude_countries` | `[]` | never select these |
+| `min_speed_mbps` | `3.0` | drop slower nodes |
+| `max_sessions` | `200` | drop crowded nodes |
+| `probe_timeout` / `probe_attempts` | `1.5` / `3` | seconds per TCP probe, and probes per node |
+| `feed_ttl` | `600` | seconds a cached feed stays fresh |
+| `connect_timeout` / `verify_attempts` | `45.0` / `3` | wait for a lease, then checks before giving up |
+| `blacklist_ttl` | `900` | seconds a failed relay is skipped |
+| `watchdog_interval` / `watchdog_failures` | `10` / `2` | how often to check, and how many bad checks trigger failover |
+| `stay_connected` | `true` | keep watching and failing over after a connect |
+| `block_ipv6` | `false` | make IPv6 blocking the default |
+| `nic_name` / `account_name` / `hub` | `"VPN"` / `"autovpn"` / `"VPNGATE"` | the SoftEther objects VPnGate uses |
+| `vpncmd_path` | `null` | explicit `vpncmd.exe` or its folder |
+
+State, cache and logs go to `%LOCALAPPDATA%\VPnGate` (installed) or `.vpngate/` (source): `feed-cache.json`, `blacklist.json`, `session.json`, `lock.json`, and `logs/vpngate.log`.
+
+Environment variables: `VPNGATE_HOME` moves the state folder, `VPNGATE_VPNCMD` points at `vpncmd.exe` when auto-detection fails.
+
+---
+
+## Build from source
+
+Running from source needs only Python 3.10+ — no packages:
+
+```
+py -3 -m vpngate doctor
+py -3 -m vpngate ui
+```
+
+Building the Windows app and installer needs PyInstaller, pywebview and pythonnet as *build tooling*:
+
+```
+py -3 -m venv .vpngate/build-venv
+.vpngate/build-venv/Scripts/python.exe -m pip install pyinstaller pywebview pythonnet
+.vpngate/build-venv/Scripts/python.exe packaging/build_exe.py
+```
+
+Outputs, all in `dist/` (gitignored):
+
+| File | What |
+|---|---|
+| `dist/VPnGate/VPnGate.exe` | the app, one folder — a tray app that unpacks itself on every start would be slower and more fragile |
+| `dist/VPnGate/Uninstall VPnGate.exe` | the uninstaller that ships in the install folder and is what Apps & features runs |
+| `dist/VPnGate-Setup-1.0.0.exe` | the installer, one file, carrying the folder above |
+
+Useful switches on a built copy:
+
+```
+dist\VPnGate\VPnGate.exe --selftest     # open, wait for the page, exercise the API, exit
+dist\VPnGate\VPnGate.exe --minimized     # start in the tray
+dist\VPnGate\VPnGate.exe --uninstall     # remove this installation (asks first)
+dist\VPnGate-Setup-1.0.0.exe --dry-run   # print the install plan, change nothing
+```
+
+### Releasing
+
+Releases are built by GitHub Actions on any `v*` tag: it builds the app, uninstaller and installer on `windows-latest`, packages a portable zip, writes `SHA256SUMS.txt`, and publishes the release using the notes in `docs/releases/<version>.md`.
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `vpncmd.exe not found`, `sevpnclient service: not installed` | Install SoftEther VPN Client 4.44 build 9807, then run `py -3 -m vpngate doctor`. Point `vpncmd_path` or `VPNGATE_VPNCMD` at the client's own `vpncmd.exe` — the System32 stub does not count |
+| `vpncmd.exe` hangs for minutes | It hangs when its stdout is a real console. Run it through VPnGate, never straight from a shell |
+| `no candidate node for JP` | Loosen the filters: lower `min_speed_mbps`, raise `max_sessions`, or `--refresh` the feed |
+| `verification failed: adapter down` | The hub never gave a lease. Try another node; the relay is blacklisted automatically |
+| Everything fails for a while | Every candidate was tried and blacklisted; wait out `blacklist_ttl` (15 minutes by default) or refresh for newer relays |
+| `another vpngate process owns the tunnel` | A previous `--watch` is still running, or a stale lock was found. `vpngate status`, then `disconnect --force` if needed |
+| IPv6 still works while connected | Expected unless you blocked it — see [DNS and IPv6](#dns-and-ipv6) |
+| Blank or missing window | The WebView2 runtime is absent. Run `py -3 -m vpngate ui --web-only`, or install the Evergreen runtime |
+
+The full log is at `%LOCALAPPDATA%\VPnGate\logs\vpngate.log` (installed) or `.vpngate/logs/vpngate.log` (source).
+
+---
+
+## Project layout
+
+```
+vpngate/            the application
+  __main__.py       CLI: doctor, list, test, servers, connect, status, disconnect, leak, ui
+  config.py         settings dataclass + config.json overlay
+  state.py          JSON store, session record, log, TTL blacklist, instance lock
+  feed.py           VPNGate CSV (+ mirror) joined with the HTML SoftEther-port table
+  select.py         pure filters, rank(), pick(), country summary
+  probe.py          concurrent TCP probe
+  vpncmd.py         the only module that spawns vpncmd.exe
+  softether.py      tunnel driver and OS-level verification
+  leaks.py          DNS per adapter, IPv6 egress, block/unblock
+  session.py        watchdog: checks, failover, refetch rounds
+  api.py            the hub the window and tray drive
+  desktop.py        WebView2 window, local control server, single instance
+  tray.py           Win32 tray icon, native quick settings, toasts (ctypes)
+  autostart.py      start with Windows (HKCU Run)
+  setup.py          install / repair / uninstall: files, shortcuts, registry, firewall
+  web/              the UI: index.html, app.css, app.js, logo.svg
+  gui.py            the original Tkinter window (ui --classic)
+  traffic.py        per-adapter byte counters and rate meter
+packaging/          build sources: build_exe.py, installer.py, uninstaller, icon generator
+docs/               PLAN.md (design and milestones), progress.md (engineering log), releases/
+```
+
+---
+
+## Roadmap
+
+- **Done** — headless CLI with region and latency selection, verified connect, watchdog with failover, DNS/IPv6 leak check.
+- **Done** — WebView2 desktop client: tray with quick settings, Windows toasts, start with Windows, installer, repair, uninstaller.
+- **Next** — Android, driving OpenVPN for Android behind the same `TunnelDriver` seam.
+- **Not planned for v1** — kill switch, a dedicated Windows service, multi-hop, WireGuard.
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome. Keep the core `vpngate/` package **standard library only**, never copy code from the GPL-licensed projects in `reference/`, and never parse localized `vpncmd` output — verify from the OS instead.
+
+## License
+
+[MIT](LICENSE). VPNGate is a volunteer network; the relays are operated by third parties and VPnGate is not affiliated with VPNGate or SoftEther.
