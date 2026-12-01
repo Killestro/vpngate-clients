@@ -268,6 +268,20 @@ docs/               PLAN.md (design and milestones), progress.md (engineering lo
 
 Issues and pull requests are welcome. Keep the core `vpngate/` package **standard library only**, never copy code from the GPL-licensed projects in `reference/`, and never parse localized `vpncmd` output — verify from the OS instead.
 
+## Credits and legal
+
+VPnGate is an independent client. It is **not affiliated with, endorsed by, or supported by** the VPN Gate Academic Experiment Project, the University of Tsukuba, or SoftEther Corporation, and it ships none of their software or branding.
+
+- **VPN Gate** ([vpngate.net](https://www.vpngate.net/en/)) — the public relay network this app uses, an academic project at the University of Tsukuba. The relay list comes from their public CSV feed and host table, which their site offers for building third-party clients.
+- **SoftEther VPN** ([softether.org](https://www.softether.org/)) — the tunnel engine, © SoftEther VPN Project, Apache License 2.0. VPnGate drives an existing installation through `vpncmd.exe`; it neither includes nor modifies SoftEther code.
+- Bundled runtime components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+**The relays are run by volunteers.** Each operator sets its own logging policy, and VPN Gate's anti-abuse policy allows connection logs held by its joint research partner to be disclosed to law enforcement. Assume the exit node can see the traffic that passes through it.
+
+**Use it lawfully.** VPN use is restricted or illegal in some countries, and using a VPN can breach the terms of the services you reach through it. Both are your responsibility. The software is provided under the MIT license, without warranty of any kind, and you use it at your own risk.
+
+**No telemetry.** The app contacts only `vpngate.net` (relay list), its jsDelivr mirror if the site is unreachable, and a public-IP endpoint (`api.ipify.org`, `ifconfig.me`, `icanhazip.com`) to verify that traffic really leaves through the tunnel. It has no analytics, no crash reporting and no accounts; settings and logs stay on your PC.
+
 ## License
 
-[MIT](LICENSE). VPNGate is a volunteer network; the relays are operated by third parties and VPnGate is not affiliated with VPNGate or SoftEther.
+[MIT](LICENSE) © 2026 Karan Shingare.
