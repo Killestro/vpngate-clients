@@ -492,6 +492,36 @@ Not verified: the setup wizard's appearance (Tk, only smoke-tested that it start
  a machine-wide install with the real UAC prompt, and the toasts/tray menu observed by
 eye - the menu was built and dispatched programmatically, the balloons were sent.
 
+## 1.0.1 — the window that would not scroll — fixed 2026-12-01
+
+Reported from real use: no page had a scrollbar, and the bottom of Overview, Relays,
+Settings and Diagnostics could only be reached by dragging the window taller.
+
+Measured in Chromium at 1180x620 instead of guessed: `.app` was 620 px (100vh) while
+`main` reported **2197 px**, and `.content` — its flex child, `flex: 1` plus
+`overflow-y: auto` — had `clientHeight == scrollHeight`, so there was nothing to scroll
+and `body { overflow: hidden }` clipped the rest. Even the unfilled Overview page is
+~709 px at that width, taller than the 532 px content area, which is why everyone saw it.
+
+Cause: a grid row and a flex item both default to `min-height: auto`, i.e. their
+**content** height. The 100vh shell was therefore never a constraint on `main`, and the
+scroll container never became smaller than its content.
+
+Fix, in `vpngate/web/app.css` only:
+
+- `.app` gets `grid-template-rows: minmax(0, 1fr)` so the single row is the window, not the content.
+- `main` gets `min-height: 0` and `overflow: hidden` — the load-bearing line, with a comment saying so.
+- `.content` gets `min-height: 0`, `overflow-x: hidden` and `scrollbar-gutter: stable`.
+- `.rail` gets `min-height: 0` + `overflow-y: auto`, so the nav and version chip stay reachable on a short window.
+
+Verified: at 620 px tall, `main` == 620 and the content area is 532 px; each of the four
+pages scrolls to its end (`scrollTop` moved to the maximum) with a filler making them long.
+Not verified: inside `VPnGate.exe`'s own WebView2 window at real DPI, and the built 1.0.1
+installer — this was a browser check with the window's CSS, not a run of the exe.
+
+Version is now `1.0.1` in `vpngate/__init__.py`, `packaging/installer.py` and the HTML
+fallback chip; `docs/releases/v1.0.1.md` carries the notes the workflow publishes.
+
 ## Gotchas for the next agent
 
 - Do not add third-party dependencies. Stdlib only, by decision (§13.2).
