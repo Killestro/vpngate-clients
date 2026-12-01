@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VPnGate">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a8bf6"/>
+      <stop offset="1" stop-color="#1b4eb8"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#g)"/>
+  <path fill="#f4f9ff" d="M32 11.9c3.6 2.2 7.4 3.4 11.4 3.9 1 .1 1.7 1 1.7 2v12.6c0 8.6-5.1 15.9-13.1 20.6-8-4.7-13.1-12-13.1-20.6V17.8c0-1 .7-1.9 1.7-2 4-.5 7.8-1.7 11.4-3.9Z"/>
+  <path fill="url(#g)" d="M32 22.6a3.9 3.9 0 0 1 2 7.2v6.9a2 2 0 0 1-4 0v-6.9a3.9 3.9 0 0 1 2-7.2Z"/>
+</svg>

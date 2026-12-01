@@ -10,6 +10,11 @@ logs/
 state.json
 .vpngate/
 
+# Packaged desktop app (see packaging/build_exe.py)
+VPnGate.exe
+*.spec
+dist/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -17,8 +22,9 @@ __pycache__/
 venv/
 *.egg-info/
 
-# Editors / OS
+# Editors / OS / local scratch
 .vscode/
 .idea/
 Thumbs.db
 desktop.ini
+.cloud-attachments/

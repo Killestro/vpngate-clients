@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VPnGate</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">
+        <img src="logo.svg" alt="" width="30" height="30">
+        <div>
+          <div class="brand-name">VPnGate</div>
+          <div class="brand-sub">VPNGate client</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Sections">
+        <button type="button" class="nav-item active" data-page="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-page="servers">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v5H4V5Zm0 9h16v5H4v-5Zm3-6.5h2v-1H7v1Zm0 9h2v-1H7v1Z"/></svg>
+          <span>Relays</span>
+        </button>
+        <button type="button" class="nav-item" data-page="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Zm9 5.1v-3.2l-2.2-.5a7 7 0 0 0-.7-1.7l1.2-1.9-2.3-2.3-1.9 1.2a7 7 0 0 0-1.7-.7L13.6 3h-3.2l-.5 2.2a7 7 0 0 0-1.7.7L6.3 4.7 4 7l1.2 1.9a7 7 0 0 0-.7 1.7L2.3 11v3.2l2.2.5a7 7 0 0 0 .7 1.7L4 18.3l2.3 2.3 1.9-1.2a7 7 0 0 0 1.7.7l.5 2.2h3.2l.5-2.2a7 7 0 0 0 1.7-.7l1.9 1.2 2.3-2.3-1.2-1.9a7 7 0 0 0 .7-1.7l2.2-.5Z"/></svg>
+          <span>Settings</span>
+        </button>
+        <button type="button" class="nav-item" data-page="diagnostics">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2-6 3 12 2.5-6H21v-2h-5.2L14 16 11 4 7.7 11H3v2Z"/></svg>
+          <span>Diagnostics</span>
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <div class="rail-chip" id="admin-chip">Standard user</div>
+        <div class="rail-meta"><span id="version">v1.0.0</span><span class="dot-sep">·</span><span id="feed-age">feed -</span></div>
+        <button type="button" class="link" id="open-log-folder">Open log folder</button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="titlebar">
+        <div>
+          <h1 id="page-title">Overview</h1>
+          <p class="sub" id="page-sub">Your connection at a glance</p>
+        </div>
+        <div class="pill" id="pill"><span class="dot"></span><span id="pill-text">Disconnected</span></div>
+      </header>
+
+      <div class="content" id="content">
+        <section class="page active" id="page-overview">
+          <div class="hero" id="hero">
+            <div class="hero-main">
+              <div class="state-line"><span class="dot" id="hero-dot"></span><span id="hero-state">Disconnected</span></div>
+              <h2 class="state-title" id="hero-title">Not connected</h2>
+              <div class="server-line" id="hero-server">Route this PC through a volunteer VPNGate relay.</div>
+              <div class="hero-facts">
+                <div><span class="fact-label">Tunnel IP</span><span class="fact-value mono" id="fact-adapter">-</span></div>
+                <div><span class="fact-label">Public IP</span><span class="fact-value mono" id="fact-egress">-</span></div>
+                <div><span class="fact-label">IPv6</span><span class="fact-value" id="fact-ipv6">-</span></div>
+              </div>
+            </div>
+            <div class="hero-action">
+              <button type="button" class="power" id="power">
+                <span class="power-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M11 2h2v10h-2V2Zm7.1 3.3 1.4-1.4A10 10 0 1 1 4.5 3.9l1.4 1.4a8 8 0 1 0 12.2 0Z"/></svg>
+                </span>
+                <span id="power-label">Connect</span>
+              </button>
+              <label class="stay"><input type="checkbox" id="stay-connected" checked><span>Stay connected</span></label>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="card stat">
+              <h3>Download</h3>
+              <div class="metric" id="stat-down">0.0<small>kbit/s</small></div>
+              <div class="stat-foot" id="stat-down-total">0 B this session</div>
+            </div>
+            <div class="card stat">
+              <h3>Upload</h3>
+              <div class="metric" id="stat-up">0.0<small>kbit/s</small></div>
+              <div class="stat-foot" id="stat-up-total">0 B this session</div>
+            </div>
+            <div class="card stat">
+              <h3>Latency</h3>
+              <div class="metric" id="stat-latency">-<small>ms</small></div>
+              <div class="stat-foot" id="stat-latency-note">measured on the physical path</div>
+            </div>
+            <div class="card stat">
+              <h3>Session</h3>
+              <div class="metric" id="stat-uptime">-</div>
+              <div class="stat-foot" id="stat-failovers">0 failovers</div>
+            </div>
+          </div>
+
+          <div class="card traffic">
+            <div class="card-head">
+              <h3>Live traffic</h3>
+              <div class="legend"><i class="sw down"></i>download<i class="sw up"></i>upload<span class="mono" id="graph-peak"></span></div>
+            </div>
+            <canvas id="graph" height="132"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Connection details</h3>
+              <button type="button" class="ghost small" id="copy-details">Copy</button>
+            </div>
+            <dl class="details" id="details"></dl>
+          </div>
+        </section>
+
+        <section class="page" id="page-servers">
+          <div class="toolbar">
+            <input type="search" id="server-search" placeholder="Search country, host or IP" autocomplete="off">
+            <select id="server-country" aria-label="Country"><option value="">All countries</option></select>
+            <select id="server-sort" aria-label="Sort">
+              <option value="score">Recommended</option>
+              <option value="latency">Lowest ping</option>
+              <option value="speed">Fastest node</option>
+              <option value="sessions">Fewest sessions</option>
+            </select>
+            <div class="spacer"></div>
+            <button type="button" class="ghost" id="ping-all">Measure ping</button>
+            <button type="button" class="ghost" id="refresh-feed">Refresh feed</button>
+          </div>
+          <div class="card flush">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Country</th><th>Endpoint</th><th class="num">Ping</th>
+                  <th class="num">Speed</th><th class="num">Sessions</th><th class="num">Score</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="server-rows"></tbody>
+            </table>
+            <div class="empty" id="server-empty">Loading relays from the VPNGate feed...</div>
+          </div>
+          <p class="foot-note" id="feed-note">Ping is measured from this PC when you press Measure ping; otherwise it is VPNGate's own average.</p>
+        </section>
+
+        <section class="page" id="page-settings">
+          <form id="settings-form" autocomplete="off">
+            <div id="settings-body"></div>
+            <div class="savebar">
+              <span class="savehint" id="save-hint">Changes apply to the next connection.</span>
+              <button type="button" class="ghost" id="settings-reset">Revert</button>
+              <button type="submit" class="primary" id="settings-save">Save changes</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="page" id="page-diagnostics">
+          <div class="card">
+            <div class="card-head">
+              <h3>Preflight checks</h3>
+              <button type="button" class="ghost small" id="run-doctor">Run checks</button>
+            </div>
+            <div class="checks" id="doctor-list"><p class="muted">Nothing checked yet.</p></div>
+          </div>
+
+          <div class="two">
+            <div class="card">
+              <div class="card-head">
+                <h3>Leak test</h3>
+                <button type="button" class="ghost small" id="run-leak">Run</button>
+              </div>
+              <div id="leak-body"><p class="muted">Checks DNS resolvers and IPv6 while the tunnel is up.</p></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>IPv6 containment</h3></div>
+              <p class="muted body-copy">SoftEther carries no IPv6, so IPv6 would leave outside the tunnel. One Windows Firewall rule keeps every app inside.</p>
+              <div class="button-row">
+                <button type="button" class="ghost" id="ipv6-block">Contain IPv6</button>
+                <button type="button" class="ghost" id="ipv6-unblock">Restore IPv6</button>
+              </div>
+              <div class="inline-note" id="ipv6-state">-</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Event log</h3>
+              <div class="button-row tight">
+                <button type="button" class="ghost small" id="refresh-log">Refresh</button>
+                <button type="button" class="ghost small" id="copy-log">Copy</button>
+              </div>
+            </div>
+            <pre class="log" id="log">-</pre>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

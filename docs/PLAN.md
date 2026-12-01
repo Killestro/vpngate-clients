@@ -95,8 +95,9 @@ vpngate/
   probe.py        ThreadPoolExecutor TCP probe of the SoftEther port, min-of-3
   vpncmd.py       the only module that spawns vpncmd: run(cmd) → (rc, stdout), timeouts
   softether.py    TunnelDriver: NIC + account lifecycle, connect/disconnect/switch
-  session.py      connect → verify → watchdog → switch state machine
-  netutil.py      egress-IP lookup, adapter IPv4 read, admin check, self-elevate
+  session.py      connect → verify → watchdog → switch state machine   (M7, built)
+  leaks.py        DNS-per-adapter + UDP DNS client, IPv6 egress probe, block/unblock (M6, built)
+  netutil.py      egress-IP lookup (v4/v6), adapter IPv4 read, admin check, self-elevate
   state.py        blacklist w/ TTL, feed cache w/ TTL, structured log
   config.py       settings file (preferred countries, exclusions, timeouts)
 ```
@@ -149,25 +150,44 @@ One reusable account, retargeted each time — no create/delete churn:
 
 ---
 
-## 5. Full tunnel + DNS — the one thing still unproven
+## 5. Full tunnel + DNS — answered by M1 (2026-11-27)
 
-This is the honest unknown, and it is **M1's job** to settle it, before any of the retry logic is worth writing.
+**VPNGATE pushes a full tunnel. No route fixups are needed.** Measured on a manual connection to
+`219.100.37.31:443`: the adapter got a DHCP lease (`10.234.187.118`, metric 1), `0.0.0.0/0` moved to
+`10.234.254.254` via `VPN - VPN Client`, and DNS was pushed (`10.234.254.254`, `8.8.8.8`).
 
-SoftEther's virtual adapter normally receives an address by DHCP from the hub. Whether VPNGATE also pushes a default route (i.e. whether a fresh `vpncmd` connection is already a full tunnel) is **not verified** — VPNGate's own client plugin is what usually handles that, and older write-ups show people adding routes by hand.
+**The egress IP does not equal the server IP.** VPNGate exits through a shared NAT pool
+(`public-nat-02.vpngate.v4.open.ad.jp`: `219.100.37.31` exited as `219.100.37.234`). Verification is
+therefore: adapter has a routable IPv4 **and** the lowest-metric default route is the adapter **and**
+egress IPv4 differs from the pre-connect baseline. "Egress == server" is reported, never required.
 
-So test it in this order after a manual connect:
+One teardown quirk: `AccountDisconnect` can remove the physical adapter's IPv4 default gateway (IPv6
+keeps working, so it looks fine). `netutil.ensure_default_route()` detects it and renews DHCP.
 
-1. `ipconfig` — did the adapter get a `10.x` address and a gateway?
-2. `route print 0.0.0.0` — is the default route now via that adapter?
-3. Egress IP — does it equal the server IP?
-
-If any of those is "no", the driver does what a real VPN client does anyway:
+M6 therefore reduces to a **leak check** (DNS resolution order, IPv6), not routing. The fallback below
+was not needed and is kept for reference only — what the driver would do if a future build stopped
+pushing routes:
 
 - pin the server's own IP to the **physical** gateway (so the tunnel's TLS connection doesn't try to go through itself),
 - add `0.0.0.0/0` via the adapter's gateway with a low metric,
 - set DNS on the adapter to a public resolver, and raise the physical adapter's interface metric so the VPN's DNS wins.
 
 All of that is recorded before it is applied, and reversed on disconnect, so "disconnecting restores the machine" stays true. If Windows' behaviour here turns out to be stubborn, the fallback is `netsh`-based route manipulation with a saved/restored snapshot — still inside the driver, so nothing above it changes.
+
+### M6 answer (2026-11-27) — measured
+
+`vpngate leak` on a verified JP session:
+
+| Check | Result |
+|---|---|
+| DNS | **Clean.** The hub pushed `10.233.254.254` + `8.8.8.8`; both answered a direct UDP A query. The ISP resolver `192.168.1.1` still replies (the on-link route survives) but is not the lowest-metric resolver, so Windows does not use it. |
+| IPv6 | **Leaks, confirmed.** While the IPv4 default route was the tunnel, `https://api6.ipify.org` returned the Wi-Fi global address `2401:4900:8fcb:…`. SoftEther 4.44 pushes no IPv6. |
+
+**Decision:** no DNS work; IPv6 is an accepted limitation with an **opt-in** fix. `--block-ipv6`
+(`connect` or `leak`) disables the `ms_tcpip6` binding on physical adapters that hold a global address,
+records them in `session.json`, and `disconnect` / `leak --unblock-ipv6` reverses it. It needs
+Administrator and is never implicit: the change outlives our process, so a crash would otherwise
+leave IPv6 off. Killing the IPv6 path for good is the kill-switch item, still out of v1.
 
 ---
 
@@ -190,8 +210,10 @@ vpngate doctor                       # preflight: service, vpncmd, NIC, admin, f
 vpngate list    [--country JP] [--limit 15] [--sort latency|score|sessions] [--json]
 vpngate test    [--country JP] [--top 20]     # probe and print a latency table
 vpngate connect [--country JP | --fastest | --server <n|ip>] [--interactive]
-vpngate status                        # server, country, uptime, egress IP, bytes, verified?
-vpngate disconnect                     # idempotent; also reverses routes/DNS we added
+                [--watch] [--block-ipv6]   # --watch = stay connected, fail over by itself
+vpngate status                        # server, country, uptime, egress, verified?, watchdog, failovers
+vpngate leak [--json] [--block-ipv6|--unblock-ipv6]   # DNS + IPv6 leak check, exit 1 on a leak
+vpngate disconnect [--force]           # idempotent; also reverses routes/DNS/IPv6 we added
 vpngate servers --refresh              # force a feed refetch, show cache age
 ```
 
@@ -218,9 +240,9 @@ vpngate servers --refresh              # force a feed refetch, show cache age
 | **M3** | `probe.py` + `vpngate test` | 20 nodes probed concurrently under ~10 s, sorted table |
 | **M4** | `softether.py` driver + `connect --server` | Connect/disconnect repeatable 5× in a row with no leftover adapter state |
 | **M5** | Auto-select by country + latency, with egress verification | One command, no interaction, verified |
-| **M6** | Full tunnel + DNS + leak check | Traffic exits via the node; no ISP DNS answers while connected |
-| **M7** | Watchdog, failover, blacklist, `status`/`disconnect`, config file, log file | Kill the tunnel mid-session; it comes back on a *different* node by itself |
-| **M8** | UI (deferred) | — |
+| **M6** | Full tunnel + DNS + leak check | Traffic exits via the node; no ISP DNS answers while connected — **DONE 2026-11-27** (DNS clean, IPv6 leak measured, opt-in block) |
+| **M7** | Watchdog, failover, blacklist, `status`/`disconnect`, config file, log file | Kill the tunnel mid-session; it comes back on a *different* node by itself — **DONE 2026-11-27** (19 s, different node) |
+| **M8** | UI | **DONE 2026-11-28** — Tkinter window (`vpngate/gui.py` + `traffic.py`), `py -3 -m vpngate ui`; see progress.md |
 
 M1 is the risky one and it is deliberately the smallest: everything after it is ordinary Python. M5–M7 is where the "feels like a real VPN app" lives.
 
@@ -243,7 +265,8 @@ M1 is the risky one and it is deliberately the smallest: everything after it is 
 | SoftEther port missing from CSV | Can't connect to those nodes | HTML join, fall back to 443, else skip the node |
 | Default route not hijacked by VPNGATE | "Connected" but traffic bypasses the tunnel | §5 test in M1; explicit route + metric if needed; always verify egress |
 | SoftEther hub rejects auth | No connection at all | `vpn/vpn` standard first, `AccountAnonymousSet` fallback |
-| One NIC, one account, concurrent use | State collisions if two instances run | Single-instance lock file; `AccountSet` is cheap, the NIC is shared |
+| One NIC, one account, concurrent use | State collisions if two instances run | Single-instance lock file (`.vpngate/lock.json`, PID liveness via `OpenProcess`); `AccountSet` is cheap, the NIC is shared |
+| IPv6 bypasses the IPv4 tunnel (measured) | Traffic (and DNS over IPv6) can escape | `vpngate leak` reports it; opt-in `--block-ipv6` records and reverses adapter bindings; kill switch later |
 | VPNGate throttles / bans aggressive clients | Sudden 100% failure | 15-min blacklist, exponential backoff, polite probing (24 workers max), feed cache TTL |
 | Free volunteer exit nodes are untrusted | The operator can see your traffic | Say it in the README and UI; keep the kill-switch on the roadmap; not for banking/logins |
 | Nodes vanish mid-session | Stall | `AccountRetrySet` heals transient drops; watchdog+`AccountSet` handles the rest |
