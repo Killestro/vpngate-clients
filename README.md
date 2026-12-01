@@ -4,7 +4,7 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4)
-![Version: 1.0.0](https://img.shields.io/badge/version-1.0.0-green)
+![Version: 1.0.1](https://img.shields.io/badge/version-1.0.1-green)
 
 > **VPNGate relays are run by volunteers, and their traffic is visible to whoever operates the node.** Use this for geo-restricted browsing and for unblocking sites — not for banking, logins, or anything you would not route through a stranger's server.
 
@@ -29,8 +29,8 @@ Grab the latest from the [**Releases page**](../../releases):
 
 | Asset | What it is |
 |---|---|
-| `VPnGate-Setup-1.0.0.exe` | The installer (~37 MB). Recommended |
-| `VPnGate-1.0.0-portable.zip` | The same app as a folder, for running without installing |
+| `VPnGate-Setup-1.0.1.exe` | The installer (~37 MB). Recommended |
+| `VPnGate-1.0.1-portable.zip` | The same app as a folder, for running without installing |
 | `SHA256SUMS.txt` | Checksums for both |
 
 ### Before you install
@@ -41,7 +41,7 @@ Grab the latest from the [**Releases page**](../../releases):
 
 ### Install
 
-1. Run `VPnGate-Setup-1.0.0.exe`.
+1. Run `VPnGate-Setup-1.0.1.exe`.
 2. Choose **All users** (`C:\Program Files\VPnGate`, asks for Administrator once) or **Just me** (`%LOCALAPPDATA%\Programs\VPnGate`, no prompt).
 3. Pick shortcuts and whether to start with Windows, then **Install**.
 
@@ -188,7 +188,7 @@ Outputs, all in `dist/` (gitignored):
 |---|---|
 | `dist/VPnGate/VPnGate.exe` | the app, one folder — a tray app that unpacks itself on every start would be slower and more fragile |
 | `dist/VPnGate/Uninstall VPnGate.exe` | the uninstaller that ships in the install folder and is what Apps & features runs |
-| `dist/VPnGate-Setup-1.0.0.exe` | the installer, one file, carrying the folder above |
+| `dist/VPnGate-Setup-1.0.1.exe` | the installer, one file, carrying the folder above |
 
 Useful switches on a built copy:
 
@@ -196,16 +196,16 @@ Useful switches on a built copy:
 dist\VPnGate\VPnGate.exe --selftest     # open, wait for the page, exercise the API, exit
 dist\VPnGate\VPnGate.exe --minimized     # start in the tray
 dist\VPnGate\VPnGate.exe --uninstall     # remove this installation (asks first)
-dist\VPnGate-Setup-1.0.0.exe --dry-run   # print the install plan, change nothing
+dist\VPnGate-Setup-1.0.1.exe --dry-run   # print the install plan, change nothing
 ```
 
 ### Releasing
 
-Releases are built by GitHub Actions on any `v*` tag: it builds the app, uninstaller and installer on `windows-latest`, packages a portable zip, writes `SHA256SUMS.txt`, and publishes the release using the notes in `docs/releases/<version>.md`.
+Releases are built by GitHub Actions on any `v*` tag: it builds the app, uninstaller and installer on `windows-latest`, packages a portable zip, writes `SHA256SUMS.txt`, and publishes the release using the notes in `docs/releases/<version>.md`. The running history of what changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 ```
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 ---
