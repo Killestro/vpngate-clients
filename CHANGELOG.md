@@ -7,6 +7,24 @@ behaviour without changing settings, files or the command line.
 Each release also has a page under [docs/releases](docs/releases) with the full notes, and the tag
 `vX.Y.Z` builds and publishes the binaries through GitHub Actions.
 
+## [1.2.1] — 2026-12-03
+
+Patch release for the Windows app. The Google TV app is unchanged and stays at 1.2.0.
+
+### Fixed
+
+- The window opened with every control dead to the mouse: the modal backdrop sets
+  `display: flex`, which overrode the `hidden` attribute, so an invisible full-window
+  overlay sat over the UI and swallowed every click. `hidden` now always wins, which
+  also stops the country flag images rendering as empty boxes when they are meant to
+  be hidden.
+- Updating an installation failed with "the file is being accessed by another
+  process". The updater asked a running VPnGate to quit and then copied immediately,
+  while the exe and the WebView2 DLLs were still locked. It now waits for the process
+  to actually exit, closes it by pid (including its children) if it does not, retries
+  each locked file for a few seconds, and — if a file really cannot be replaced — names
+  it and tells you to close VPnGate rather than failing half way through an update.
+
 ## [1.2.0] — 2026-12-03
 
 The Google TV release. The desktop client is unchanged from 1.1.0; this release adds a second front

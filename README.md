@@ -5,7 +5,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4)
 ![Platform: Android TV](https://img.shields.io/badge/platform-Android%20TV-3DDC84)
-![Version: 1.2.0](https://img.shields.io/badge/version-1.2.0-green)
+![Version: 1.2.1](https://img.shields.io/badge/version-1.2.1-green)
 
 > **VPNGate relays are run by volunteers, and their traffic is visible to whoever operates the node.** Use this for geo-restricted browsing and for unblocking sites — not for banking, logins, or anything you would not route through a stranger's server.
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | Source | `vpngate/` — Python, standard library only | `android/` — Kotlin, engine unit-tested on the JVM |
 | Tunnel | SoftEther VPN Client, driven through `vpncmd.exe` | OpenVPN for Android, driven through its external API |
-| Download | `VPnGate-Setup-1.2.0.exe`, `VPnGate-1.2.0-portable.zip` | `VPnGate-TV-1.2.0.apk` |
+| Download | `VPnGate-Setup-1.2.1.exe`, `VPnGate-1.2.1-portable.zip` | `VPnGate-TV-1.2.0.apk` |
 | Input | mouse and keyboard, tray icon, Windows toasts | D-pad remote, no touch UI, no text entry |
 | Connected means | adapter IPv4, lowest-metric default route, changed egress IP | `TRANSPORT_VPN` network, public IP read through it, changed egress IP |
 | IPv6 | optional leak **blocking** (needs Administrator) | leak **warning** — the tunnel belongs to another app |
@@ -56,8 +56,8 @@ Grab the latest from the [**Releases page**](../../releases).
 
 | Asset | What it is |
 |---|---|
-| `VPnGate-Setup-1.2.0.exe` | The installer (~37 MB). Recommended |
-| `VPnGate-1.2.0-portable.zip` | The same app as a folder, for running without installing |
+| `VPnGate-Setup-1.2.1.exe` | The installer (~37 MB). Recommended |
+| `VPnGate-1.2.1-portable.zip` | The same app as a folder, for running without installing |
 | `VPnGate-TV-1.2.0.apk` | The Google TV app, for sideloading — see [Google TV app](#google-tv-app) |
 | `SHA256SUMS.txt` | Checksums for all three |
 
@@ -69,7 +69,7 @@ Grab the latest from the [**Releases page**](../../releases).
 
 #### Install (Windows)
 
-1. Run `VPnGate-Setup-1.2.0.exe`.
+1. Run `VPnGate-Setup-1.2.1.exe`.
 2. Choose **All users** (`C:\Program Files\VPnGate`, asks for Administrator once) or **Just me** (`%LOCALAPPDATA%\Programs\VPnGate`, no prompt).
 3. Pick shortcuts and whether to start with Windows, then **Install**.
 
@@ -271,7 +271,7 @@ Outputs, all in `dist/` (gitignored):
 |---|---|
 | `dist/VPnGate/VPnGate.exe` | the app, one folder — a tray app that unpacks itself on every start would be slower and more fragile |
 | `dist/VPnGate/Uninstall VPnGate.exe` | the uninstaller that ships in the install folder and is what Apps & features runs |
-| `dist/VPnGate-Setup-1.2.0.exe` | the installer, one file, carrying the folder above |
+| `dist/VPnGate-Setup-1.2.1.exe` | the installer, one file, carrying the folder above |
 
 Useful switches on a built copy:
 
@@ -279,7 +279,7 @@ Useful switches on a built copy:
 dist\VPnGate\VPnGate.exe --selftest     # open, wait for the page, exercise the API, exit
 dist\VPnGate\VPnGate.exe --minimized     # start in the tray
 dist\VPnGate\VPnGate.exe --uninstall     # remove this installation (asks first)
-dist\VPnGate-Setup-1.2.0.exe --dry-run   # print the install plan, change nothing
+dist\VPnGate-Setup-1.2.1.exe --dry-run   # print the install plan, change nothing
 ```
 
 ### Releasing
@@ -290,10 +290,10 @@ The Android APK is not built by that workflow. Build it locally and attach it to
 
 ```
 JAVA_HOME=$PWD/android/.toolchain/jdk android/.toolchain/gradle-8.7/bin/gradle -p android :app:assembleDebug
-git tag -a v1.2.0 -m "VPnGate 1.2.0"
-git push origin main v1.2.0                      # the tag builds and publishes the Windows assets
+git tag -a v1.2.1 -m "VPnGate 1.2.1"
+git push origin main v1.2.1                      # the tag builds and publishes the Windows assets
 cp android/app/build/outputs/apk/debug/app-debug.apk VPnGate-TV-1.2.0.apk
-gh release upload v1.2.0 VPnGate-TV-1.2.0.apk --repo Killestro/vpngate-windows
+gh release upload v1.2.1 VPnGate-TV-1.2.0.apk --repo Killestro/vpngate-windows
 ```
 
 ### Building the TV app

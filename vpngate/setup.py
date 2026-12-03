@@ -393,38 +393,159 @@ def remove_autostart() -> None:
 # -- running app -----------------------------------------------------------
 
 
-def quit_running_app(timeout: float = 6.0) -> bool:
-    """Ask a running VPnGate to exit, so files are not locked during an update."""
-    import urllib.request
+def _ui_info() -> dict:
+    """The port/token/pid the running window wrote on start-up, if any."""
+    try:
+        info = json.loads((state_root() / "ui.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return info if isinstance(info, dict) else {}
 
-    info_path = state_root() / "ui.json"
+
+def _pid_alive(pid: int) -> bool:
+    """True while a process with that pid still exists."""
     try:
-        info = json.loads(info_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        pid = int(pid)
+    except (TypeError, ValueError):
         return False
-    port, token = info.get("port"), info.get("token")
-    if not port or not token:
+    if pid <= 0:
         return False
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}/api/quit",
-        data=b"{}",
-        headers={"X-VPNGate-Token": str(token), "Content-Type": "application/json"},
-        method="POST",
-    )
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        return True
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
     try:
-        urllib.request.urlopen(request, timeout=4.0).close()
-    except (OSError, ValueError):
-        return False
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return False
+        return code.value == 259  # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _running_pids() -> list[int]:
+    """Every VPnGate process: the pid in ui.json plus any image with our name.
+
+    The recorded pid covers a normal run; the image-name sweep covers a window
+    whose ui.json was removed or is stale after a version change, which is what
+    otherwise leaves a file locked with nothing to blame it on.
+    """
+    pids: list[int] = []
+    recorded = _ui_info().get("pid")
+    if isinstance(recorded, int) and _pid_alive(recorded):
+        pids.append(recorded)
+    if os.name == "nt":
+        code, out = quiet(
+            ["tasklist", "/FI", f"IMAGENAME eq {EXE_NAME}", "/FO", "CSV", "/NH"],
+            timeout=20.0,
+        )
+        if code == 0:
+            for line in out.splitlines():
+                fields = [part.strip('"') for part in line.split('","')]
+                if len(fields) >= 2 and fields[0].lower() == EXE_NAME.lower():
+                    try:
+                        pid = int(fields[1])
+                    except ValueError:
+                        continue
+                    if pid not in pids:
+                        pids.append(pid)
+    return [pid for pid in pids if _pid_alive(pid)]
+
+
+def _wait_for_exit(pids: list[int], timeout: float) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
+        if not any(_pid_alive(pid) for pid in pids):
+            return True
+        time.sleep(0.15)
+    return not any(_pid_alive(pid) for pid in pids)
+
+
+def _force_close(pid: int) -> None:
+    """End this VPnGate and its WebView2 children, which hold the DLLs open."""
+    if os.name != "nt":
+        return
+    quiet(["taskkill", "/PID", str(pid), "/T", "/F"], timeout=20.0)
+    _wait_for_exit([pid], 8.0)
+
+
+def quit_running_app(timeout: float = 8.0) -> bool:
+    """Get a running VPnGate out of the way so its files can be replaced.
+
+    The graceful route is the window's own ``/api/quit``. Success is judged by
+    the process actually being gone, not by the request being accepted: the exe
+    and the WebView2 DLLs stay locked while it shuts down, which is what made an
+    update fail with "the file is being accessed by another process". Anything
+    still alive after ``timeout`` is closed by pid, children included. Returns
+    True when no VPnGate process is left.
+    """
+    import urllib.request
+
+    pids = _running_pids()
+    info = _ui_info()
+    port, token = info.get("port"), info.get("token")
+    if pids and port and token:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/quit",
+            data=b"{}",
+            headers={"X-VPNGate-Token": str(token), "Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            info_path.unlink()
-            return True
-        except FileNotFoundError:
-            return True
+            urllib.request.urlopen(request, timeout=4.0).close()
+        except (OSError, ValueError):
+            pass
+    if pids and not _wait_for_exit(pids, timeout):
+        for pid in [pid for pid in pids if _pid_alive(pid)]:
+            _force_close(pid)
+    gone = not [pid for pid in pids if _pid_alive(pid)]
+    if gone:
+        try:
+            (state_root() / "ui.json").unlink()
         except OSError:
-            time.sleep(0.2)
-    return False
+            pass
+    return gone
+
+
+def _copy_tree(source: Path, target: Path, *, attempts: int = 8) -> list[str]:
+    """Copy every file from ``source`` into ``target``, retrying locked ones.
+
+    A file another process still has open fails with a sharing violation, so
+    each file is retried with a growing delay. Returns the files that could not
+    be written, so the caller can report them by name instead of failing with a
+    bare OSError half way through an update.
+    """
+    blocked: list[str] = []
+    for item in source.rglob("*"):
+        if not item.is_file():
+            continue
+        relative = item.relative_to(source)
+        destination = target / relative
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            blocked.append(str(relative))
+            continue
+        delay = 0.15
+        for attempt in range(attempts):
+            try:
+                shutil.copy2(item, destination)
+                break
+            except PermissionError:
+                if attempt + 1 >= attempts:
+                    blocked.append(str(relative))
+                    break
+                time.sleep(delay)
+                delay = min(delay * 2, 1.6)
+    return blocked
 
 
 # -- install ---------------------------------------------------------------
@@ -445,14 +566,28 @@ def install(
     source, target = Path(source), Path(target)
     done: list[str] = []
 
-    quit_running_app()
     if not (source / EXE_NAME).is_file():
         raise FileNotFoundError(f"{source} does not contain {EXE_NAME}")
+    if not quit_running_app():
+        log("VPnGate is running and did not close; some files may be in use")
 
     log(f"Installing to {target}")
     damaged = len(missing_files(source, target)) if target.is_dir() else 0
     target.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source, target, dirs_exist_ok=True)
+    blocked = _copy_tree(source, target)
+    if blocked:
+        # The app may have been started again during the copy; close it once more
+        # and retry only what failed.
+        log(f"{len(blocked)} files are in use, asking VPnGate to close again")
+        quit_running_app(timeout=5.0)
+        blocked = _copy_tree(source, target)
+    if blocked:
+        shown = ", ".join(blocked[:4]) + ("..." if len(blocked) > 4 else "")
+        raise OSError(
+            f"VPnGate is still running and keeps {len(blocked)} file(s) open "
+            f"({shown}). Close VPnGate, including the tray icon, then run this "
+            "setup again."
+        )
     remaining = missing_files(source, target)
     if remaining:
         done.append(f"{len(remaining)} files could not be written")

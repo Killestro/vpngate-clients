@@ -42,6 +42,12 @@
 
 * { box-sizing: border-box; }
 
+/* The attribute has to beat the display values set further down: the modal
+   backdrop and the flag images below declare their own display, which would
+   otherwise override `hidden` and leave an invisible full-window overlay - or
+   an empty flag - on screen. */
+[hidden] { display: none !important; }
+
 html, body {
   height: 100%;
   margin: 0;
