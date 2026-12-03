@@ -1,6 +1,6 @@
 # VPnGate
 
-**A VPN client for VPNGate, on Windows and Google TV.** It finds a working free relay, connects to it, verifies the tunnel from the operating system rather than from the VPN tool's own status text, and switches relays automatically when the one it is on dies.
+**A VPN client for VPNGate, on Windows and Google TV.** It finds a working free relay, connects to it, verifies the tunnel from the operating system rather than from the VPN tool's own status text, and switches relays automatically when the one it is on dies. Two front ends share one engine: a Windows desktop client with a tray icon, and a Google TV app driven entirely by the remote.
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4)
@@ -11,7 +11,25 @@
 
 ---
 
-## What it does
+## Two apps, one engine
+
+|  | **Windows desktop** | **Google TV** |
+|---|---|---|
+| Source | `vpngate/` — Python, standard library only | `android/` — Kotlin, engine unit-tested on the JVM |
+| Tunnel | SoftEther VPN Client, driven through `vpncmd.exe` | OpenVPN for Android, driven through its external API |
+| Download | `VPnGate-Setup-1.2.0.exe`, `VPnGate-1.2.0-portable.zip` | `VPnGate-TV-1.2.0.apk` |
+| Input | mouse and keyboard, tray icon, Windows toasts | D-pad remote, no touch UI, no text entry |
+| Connected means | adapter IPv4, lowest-metric default route, changed egress IP | `TRANSPORT_VPN` network, public IP read through it, changed egress IP |
+| IPv6 | optional leak **blocking** (needs Administrator) | leak **warning** — the tunnel belongs to another app |
+| In depth | [below](#what-the-windows-app-does) | [docs/android-tv.md](docs/android-tv.md) |
+
+Both run the same relay pipeline — filter the VPNGate feed, probe real TCP handshakes, rank,
+connect, verify from the OS, watch, blacklist and fail over — so a relay that behaves well on the PC
+behaves the same way on the TV.
+
+---
+
+## What the Windows app does
 
 - **Finds a relay for you.** Pick a country — or leave *Fastest (any country)* — probe the best candidates by real TCP latency, rank them, connect.
 - **Stays in your country.** The Overview country picker keeps automatic connects and failover inside that country. If no relay there is usable it falls back to the fastest relay anywhere and tells you so.
@@ -26,13 +44,15 @@
 - **Checks for leaks.** Reports the resolvers each adapter uses (with a real DNS query) and measures IPv6 egress — the common hole in a SoftEther tunnel.
 - **Installs like a normal Windows app.** A single setup exe, Start menu and desktop shortcuts, an entry in Apps & features, and a real uninstaller.
 
-The tunnel itself is the **SoftEther VPN Client**, driven through its own `vpncmd.exe`. The app around it is **Python, standard library only** — no pip at runtime, no venv, no dependency rot.
+The tunnel itself is the **SoftEther VPN Client**, driven through its own `vpncmd.exe`. The app around it is **Python, standard library only** — no pip at runtime, no venv, no dependency rot. The TV app does the same work on Android, where there is no system OpenVPN: it drives **OpenVPN for Android** instead, with the same engine ported to Kotlin.
 
 ---
 
 ## Download and install
 
-Grab the latest from the [**Releases page**](../../releases):
+Grab the latest from the [**Releases page**](../../releases).
+
+### Windows desktop
 
 | Asset | What it is |
 |---|---|
@@ -41,13 +61,13 @@ Grab the latest from the [**Releases page**](../../releases):
 | `VPnGate-TV-1.2.0.apk` | The Google TV app, for sideloading — see [Google TV app](#google-tv-app) |
 | `SHA256SUMS.txt` | Checksums for all three |
 
-### Before you install
+#### Before you install (Windows)
 
 1. **Windows 10 or 11, x64.**
 2. **SoftEther VPN Client 4.44 build 9807** — the tunnel driver. Download the VPNGate-packaged client from [vpngate.net](https://www.vpngate.net/en/download.aspx) and install it first. VPnGate drives it; it does not ship it.
 3. **WebView2 runtime** — included with Windows 11 and current Windows 10. If it is missing, the app says so and can fall back to your browser.
 
-### Install
+#### Install (Windows)
 
 1. Run `VPnGate-Setup-1.2.0.exe`.
 2. Choose **All users** (`C:\Program Files\VPnGate`, asks for Administrator once) or **Just me** (`%LOCALAPPDATA%\Programs\VPnGate`, no prompt).
@@ -57,13 +77,33 @@ The setup exe knows what is already on the PC. On a second run it shows the inst
 
 > **SmartScreen:** the build is not code-signed, so Windows may show "Windows protected your PC". Click **More info → Run anyway**, or check the SHA-256 against `SHA256SUMS.txt` first.
 
-### Uninstall
+#### Uninstall (Windows)
 
 Use **Settings → Apps → Installed apps → VPnGate → Uninstall**, or run `Uninstall VPnGate.exe` in the install folder. Both remove the files, shortcuts, registry entry and any IPv6 firewall rule the app added. Your settings and logs in `%LOCALAPPDATA%\VPnGate` are kept unless you ask for a full removal.
 
+### Google TV
+
+| Asset | What it is |
+|---|---|
+| `VPnGate-TV-1.2.0.apk` | The TV app (~4 MB), for sideloading. Android 5.0+ with the leanback launcher |
+
+1. Install **OpenVPN for Android** (`de.blinkt.openvpn`) on the TV — that is the tunnel engine. VPnGate TV drives it and ships none of it.
+2. Turn on **Settings → System → Developer options → Network debugging** (and USB debugging, if the set offers it).
+3. From a PC on the same network:
+
+```
+adb connect 192.168.1.50:5555        # the TV's address
+adb install -r VPnGate-TV-1.2.0.apk
+```
+
+4. Open VPnGate TV, press **Connect** on Overview, and grant access from **Diagnostics** if it asks. The APK is signed with the debug key, so it installs by sideload rather than from a store.
+
+No TV handy? An Android TV emulator runs the same APK on a PC — the commands are in
+[docs/android-tv.md](docs/android-tv.md).
+
 ---
 
-## Using the app
+## Using the Windows app
 
 The main window has four pages:
 
@@ -200,20 +240,11 @@ not the pre-connect one.
 | Settings | Country, minimum speed, max sessions, watchdog interval and failures, background/boot/auto-connect, IPv6 warning |
 | Diagnostics | OS network facts, IPv6 leak check, whether the OpenVPN client is installed and authorised, disconnect, log |
 
-Grab `VPnGate-TV-1.2.0.apk` from the [releases page](../../releases), then sideload it — the
-APK is debug-signed, so it installs this way rather than from a store:
-
-```
-adb connect 192.168.1.50:5555        # the TV's address, with network debugging on
-adb install -r VPnGate-TV-1.2.0.apk
-```
-
-Install OpenVPN for Android on the TV first, grant it access from Diagnostics once,
-then connect. The app is leanback-only, has no touch UI and requires no text entry.
-How to try it on a PC with an Android TV emulator is in [docs/android-tv.md](docs/android-tv.md).
-
-Build and test notes, the feature list and an honest account of what has been run on
-a device are in [docs/android-tv.md](docs/android-tv.md).
+It is installed from the APK in [Download and install → Google TV](#google-tv): OpenVPN for Android
+first, then the APK over `adb`, then **Connect** on Overview. The app is leanback-only, has no touch
+UI and requires no text entry. The full feature list, the architecture, the build commands and an
+honest account of what has actually been run on a device are in
+[docs/android-tv.md](docs/android-tv.md).
 
 ---
 
@@ -263,6 +294,22 @@ git tag -a v1.2.0 -m "VPnGate 1.2.0"
 git push origin main v1.2.0                      # the tag builds and publishes the Windows assets
 cp android/app/build/outputs/apk/debug/app-debug.apk VPnGate-TV-1.2.0.apk
 gh release upload v1.2.0 VPnGate-TV-1.2.0.apk --repo Killestro/vpngate-windows
+```
+
+### Building the TV app
+
+The Google TV app is a separate Gradle build in `android/`. It needs a JDK 17 and an Android SDK with
+platform 34 and build-tools 34.0.0, which can be a project-local, gitignored copy:
+
+```
+printf 'sdk.dir=%s\n' "$PWD/android/.toolchain/sdk" > android/local.properties
+
+JAVA_HOME=$PWD/android/.toolchain/jdk \
+  android/.toolchain/gradle-8.7/bin/gradle -p android \
+  :app:assembleDebug :app:testDebugUnitTest
+
+# the APK
+android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ---
