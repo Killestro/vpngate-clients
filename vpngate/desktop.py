@@ -45,6 +45,12 @@ def _asset_root() -> Path:
 WEB_DIR = _asset_root() / "web"
 ICON = _asset_root() / "icon.ico"
 ICON_ACTIVE = _asset_root() / "icon-active.ico"
+# The tray shows a red badge while there is no tunnel and a green one while
+# connected. Older bundles may not carry the red variant, so fall back to the
+# regular app icon rather than showing no icon at all.
+ICON_OFFLINE = _asset_root() / "icon-offline.ico"
+if not ICON_OFFLINE.is_file():
+    ICON_OFFLINE = ICON
 UI_STATE_FILE = "ui.json"
 MUTEX_NAME = "Local\\VPnGateDesktop"
 
@@ -62,6 +68,62 @@ CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
+
+# -- native prompts --------------------------------------------------------
+
+MB_YESNO = 0x0004
+MB_YESNOCANCEL = 0x0003
+MB_ICONWARNING = 0x0030
+MB_DEFBUTTON2 = 0x0100
+MB_DEFBUTTON3 = 0x0200
+MB_TOPMOST = 0x00040000
+MB_SETFOREGROUND = 0x00010000
+IDYES = 6
+IDNO = 7
+IDCANCEL = 2
+
+
+def _message(text: str, title: str, flags: int) -> int:
+    """A native warning box, owned by the app window when there is one."""
+    try:
+        user32 = ctypes.windll.user32
+        return int(user32.MessageBoxW(None, text, title, flags))
+    except (AttributeError, OSError):
+        # Not on Windows (or no shell): never block the caller.
+        return IDYES
+
+
+def _confirm_disconnect() -> bool:
+    return _message(
+        "Disconnect from the current relay?\n\n"
+        "VPnGate tears the tunnel down and restores your normal IPv4 route "
+        "and any IPv6 setting it changed. Browsing will use your ISP again.",
+        "VPnGate - disconnect",
+        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND,
+    ) == IDYES
+
+
+def _confirm_quit() -> bool:
+    return _message(
+        "Quit VPnGate?\n\n"
+        "The tunnel is disconnected first, your normal route and IPv6 settings "
+        "are restored, and then the app exits.",
+        "VPnGate - quit and disconnect?",
+        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST | MB_SETFOREGROUND,
+    ) == IDYES
+
+
+def _ask_close_to_quit() -> int:
+    """Yes = quit and disconnect, No = tray, Cancel = stay open."""
+    return _message(
+        "Closing VPnGate will disconnect the tunnel and restore your normal "
+        "connection before it exits.\n\n"
+        "Yes: quit and disconnect\n"
+        "No: keep running in the notification area\n"
+        "Cancel: stay open",
+        "VPnGate - quit and disconnect?",
+        MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON3 | MB_TOPMOST | MB_SETFOREGROUND,
+    )
 
 
 # -- process plumbing ------------------------------------------------------
@@ -199,6 +261,7 @@ class Desktop:
         self.port = 0
         self._ready = threading.Event()
         self._quitting = False
+        self._prompting = False
         self._hidden = bool(args.minimized)
 
     # -- lifecycle -------------------------------------------------------
@@ -206,6 +269,8 @@ class Desktop:
         self.hub.start()
         self._start_server()
         self._start_tray()
+        threading.Thread(target=self._tray_loop, name="vpngate-tray-state",
+                         daemon=True).start()
         try:
             self._open_window()
         finally:
@@ -246,7 +311,7 @@ class Desktop:
     def _start_tray(self) -> None:
         self.tray = tray.Tray(
             title="VPnGate",
-            icon=str(ICON),
+            icon=str(ICON_OFFLINE),
             icon_active=str(ICON_ACTIVE),
             menu=self._menu,
             on_left_click=self._toggle_window,
@@ -337,17 +402,71 @@ class Desktop:
             pass
 
     def _on_closing(self):
-        """The X button hides to the tray; only Quit really closes."""
+        """The X button follows the close_action setting.
+
+        ``tray`` hides silently - no notification, because the user asked for
+        exactly that. ``quit`` warns first, then disconnects and restores the
+        host before the process ends. Closing the window is never a surprise.
+        """
         if self._quitting:
             return True
-        self._hide_window()
-        if self.tray is not None:
-            self.tray.notify(
-                "VPnGate is still running",
-                "Right-click the tray icon for quick settings.",
-                "none",
-            )
+        if self._prompting:
+            return False
+        action = (getattr(self.hub.settings, "close_action", "tray") or "tray").lower()
+        if action != "quit":
+            self._hide_window()
+            return False
+        self._prompting = True
+        try:
+            answer = _ask_close_to_quit()
+        finally:
+            self._prompting = False
+        if answer == IDCANCEL:
+            return False
+        if answer == IDNO:
+            self._hide_window()
+            return False
+        self._quit(graceful=True)
         return False
+
+    def _tray_loop(self) -> None:
+        """Keep the green/red tray dot in step with the actual tunnel."""
+        while not self._quitting:
+            try:
+                self._refresh_tray()
+            except Exception:
+                pass
+            time.sleep(4.0)
+
+    def _quit(self, *, graceful: bool = True) -> None:
+        """Quit, optionally after a full disconnect + host restore."""
+        if self._quitting:
+            return
+        self._quitting = True
+        self._hide_window()
+
+        def worker() -> None:
+            if graceful:
+                try:
+                    # Same teardown as the Disconnect button: stop the watchdog,
+                    # disconnect SoftEther, put the IPv4 route back, remove the
+                    # IPv6 firewall rule and re-enable the adapters it changed.
+                    self.hub.disconnect(wait=True)
+                except Exception as exc:
+                    print(f"quit: graceful disconnect failed: {exc}", file=sys.stderr)
+            try:
+                self.hub.stop()
+            except Exception:
+                pass
+            if self.window is not None:
+                try:
+                    self.window.destroy()
+                except Exception:
+                    pass
+                time.sleep(1.5)
+            os._exit(0)
+
+        threading.Thread(target=worker, name="vpngate-quit", daemon=True).start()
 
     def _hide_window(self) -> None:
         self._hidden = True
@@ -378,6 +497,14 @@ class Desktop:
             self._hide_window()
 
     # -- notifications ---------------------------------------------------
+    def _notify(self, title: str, message: str, kind: str = "info") -> None:
+        """One gate for every Windows toast, including the silent setting."""
+        if self.tray is None:
+            return
+        if getattr(self.hub.settings, "silent_notifications", False):
+            return
+        self.tray.notify(title, message, kind)
+
     def _on_event(self, event: dict) -> None:
         kind = event.get("type", "")
         text = event.get("text", "")
@@ -385,15 +512,20 @@ class Desktop:
         if self.tray is None:
             return
         severity = {"connected": "info", "disconnected": "info",
-                    "error": "error", "warning": "warning"}.get(kind, "info")
+                    "switched": "info", "fallback": "warning",
+                    "update": "info", "error": "error",
+                    "warning": "warning"}.get(kind, "info")
         title = {
             "connected": "VPnGate connected",
             "disconnected": "VPnGate disconnected",
+            "switched": "VPnGate switched relay",
+            "fallback": "VPnGate changed country",
+            "update": "VPnGate update available",
             "error": "VPnGate",
             "warning": "VPnGate",
         }.get(kind, "VPnGate")
         if text:
-            self.tray.notify(title, text, severity)
+            self._notify(title, text, severity)
 
     def _refresh_tray(self) -> None:
         if self.tray is None:
@@ -438,10 +570,10 @@ class Desktop:
             entries.append(tray.item("Reconnect on a new relay", action=self._menu_reconnect,
                                      enabled=not busy))
         else:
-            preferred = settings.get("preferred_countries") or []
+            home = (settings.get("home_country") or "").upper()
             entries.append(tray.item("Connect to fastest relay", action=self._menu_fast,
                                      default=True, enabled=not busy))
-            label = ("Connect to " + ", ".join(preferred)) if preferred else "Connect (preferred: any)"
+            label = f"Connect in {home}" if home else "Connect (any country)"
             entries.append(tray.item(label, action=self._menu_preferred, enabled=not busy))
 
         entries.append(tray.sep())
@@ -455,21 +587,20 @@ class Desktop:
 
     def _quick_settings(self, settings: dict) -> list:
         countries = self.hub.known_countries(8)
-        preferred = (settings.get("preferred_countries") or [])
-        country_items = [tray.item("Any country", checked=not preferred,
+        home = (settings.get("home_country") or "").upper()
+        country_items = [tray.item("Fastest (any country)", checked=not home,
                                    action=lambda: self._set_country(""))]
         shortlist = [{"cc": cc, "name": name, "count": count} for cc, name, count in countries]
         seen = {item["cc"] for item in shortlist}
-        for cc in preferred:
-            if cc not in seen:
-                shortlist.append({"cc": cc, "name": cc, "count": None})
+        if home and home not in seen:
+            shortlist.append({"cc": home, "name": home, "count": None})
         for entry in shortlist:
             cc = entry["cc"]
             name = entry["name"] or cc
             suffix = f"  ({entry['count']})" if entry.get("count") else ""
             country_items.append(tray.item(
                 f"{name} [{cc}]{suffix}",
-                checked=cc in preferred,
+                checked=cc == home,
                 action=lambda cc=cc: self._set_country(cc),
             ))
         return [
@@ -486,6 +617,8 @@ class Desktop:
         ]
 
     def _menu_disconnect(self) -> None:
+        if not _confirm_disconnect():
+            return
         threading.Thread(target=lambda: self.hub.disconnect(wait=True), daemon=True).start()
 
     def _menu_fast(self) -> None:
@@ -503,10 +636,10 @@ class Desktop:
 
     def launch_connect(self, *, fastest: bool = False, server: str | None = None) -> None:
         settings = self.hub.settings
-        preferred = settings.preferred_countries or []
+        home = (getattr(settings, "home_country", "") or "").upper()
         self.hub.connect(
             server=server,
-            country="" if fastest else (preferred[0] if preferred else ""),
+            country="" if fastest else home,
             fastest=fastest,
             watch=bool(getattr(settings, "stay_connected", True)),
         )
@@ -517,20 +650,19 @@ class Desktop:
             try:
                 report = self.hub.run_leak()
             except Exception as exc:
-                if self.tray:
-                    self.tray.notify("Leak check failed", str(exc), "error")
+                self._notify("Leak check failed", str(exc), "error")
                 return
             if self.tray is None:
                 return
             if report.get("ok"):
-                self.tray.notify("No leaks found", "DNS and IPv6 are inside the tunnel.", "info")
+                self._notify("No leaks found", "DNS and IPv6 are inside the tunnel.", "info")
             else:
                 problems = []
                 if report.get("ipv6_leak"):
                     problems.append("IPv6 leaves outside the tunnel")
                 if report.get("dns_leak"):
                     problems.append("DNS is not the tunnel's resolver")
-                self.tray.notify(
+                self._notify(
                     "Leak detected",
                     "; ".join(problems) or "Open diagnostics for the report.",
                     "warning",
@@ -539,21 +671,16 @@ class Desktop:
         threading.Thread(target=worker, daemon=True).start()
 
     def _menu_quit(self) -> None:
-        self._quitting = True
-        try:
-            if self.window is not None:
-                self.window.destroy()
-        except Exception:
-            pass
-        if self.window is None:
-            os._exit(0)
+        """Tray Quit: warn, then disconnect gracefully and exit."""
+        if not _confirm_quit():
+            return
+        self._quit(graceful=True)
 
     # -- quick-setting toggles -------------------------------------------
     def _toggle_autostart(self) -> None:
         ok, detail = self.hub.set_autostart(not self.hub.snapshot()["autostart"])
-        if self.tray is not None:
-            self.tray.notify("Start with Windows" if ok else "VPnGate", detail,
-                             "info" if ok else "error")
+        self._notify("Start with Windows" if ok else "VPnGate", detail,
+                     "info" if ok else "error")
 
     def _toggle_watch(self) -> None:
         current = bool(getattr(self.hub.settings, "stay_connected", True))
@@ -568,7 +695,7 @@ class Desktop:
         threading.Thread(target=worker, daemon=True).start()
 
     def _set_country(self, code: str) -> None:
-        self.hub.save_settings({"preferred_countries": [code] if code else []})
+        self.hub.save_settings({"home_country": code or ""})
 
     # -- HTTP ------------------------------------------------------------
     def _handle(self, handler: BaseHTTPRequestHandler, method: str) -> None:
@@ -596,7 +723,13 @@ class Desktop:
         name = "index.html" if path in {"/", "/index.html"} else path.lstrip("/")
         if name == "index.html" and not self._token_ok(handler, parsed):
             return self._send(handler, 403, b"open VPnGate from the tray or the Start menu")
-        if "/" in name or "\\" in name or name.startswith("."):
+        parts = name.split("/")
+        if (
+            any(part in {"", ".", ".."} for part in parts)
+            or "\\" in name
+            or len(parts) > 2
+            or (len(parts) == 2 and parts[0] != "flags")
+        ):
             return self._send(handler, 404, b"not found")
         target = WEB_DIR / name
         if not target.is_file():
@@ -686,8 +819,28 @@ class Desktop:
             if path == "/api/show":
                 self._show_window()
                 return self._send_json(handler, {"ok": True})
+            if path == "/api/countries":
+                return self._send_json(handler, {"ok": True, **hub.countries()})
+            if path == "/api/update":
+                return self._send_json(handler, {"ok": True, **hub.check_for_updates()})
+            if path == "/api/open-url":
+                return self._send_json(handler, {"ok": True, "url": hub.open_url(
+                    body.get("url") or "")})
+            if path == "/api/open-update":
+                return self._send_json(handler, {"ok": True, "url": hub.open_update()})
+            if path == "/api/fastest":
+                ok, detail = hub.connect_fastest()
+                return self._send_json(handler, {
+                    "ok": ok,
+                    "detail": detail,
+                    "fastest": hub.snapshot().get("fastest"),
+                })
             if path == "/api/quit":
-                threading.Thread(target=self._menu_quit, daemon=True).start()
+                if not body.get("confirm"):
+                    return self._send_json(
+                        handler, {"ok": False, "detail": "Confirmation required."}, 400
+                    )
+                self._quit(graceful=True)
                 return self._send_json(handler, {"ok": True})
             return self._send_json(handler, {"ok": False, "error": "unknown endpoint"}, 404)
         except Exception as exc:  # report, never take the server down

@@ -320,6 +320,11 @@ def discover(
     return discovery
 
 
+def cached(store: Store) -> Discovery | None:
+    """The last saved feed, without any network I/O (UI country lists)."""
+    return _load_cache(store)
+
+
 def _cache_path(store: Store):
     return store.root / CACHE_FILE
 

@@ -48,6 +48,8 @@ class Supervisor:
         candidates: Callable[[bool], list[Server]],
         driver: SoftEtherDriver | None = None,
         on_connected: Callable[[Server, Verification], None] | None = None,
+        better: Callable[[Server], Server | None] | None = None,
+        switch_interval: int = 300,
     ) -> None:
         self.settings = settings
         self.store = store
@@ -56,6 +58,11 @@ class Supervisor:
         self.driver = driver or SoftEtherDriver(settings, log=log)
         self.blacklist = Blacklist(store, settings.blacklist_ttl)
         self.on_connected = on_connected
+        # Optional "is something faster available?" probe (auto switch), and a
+        # one-shot request from the Overview button.
+        self.better = better
+        self.switch_interval = max(60, int(switch_interval))
+        self.pending_switch: Server | None = None
         self.attempts = 0
         self.failovers = 0
         # A UI can stop a watch loop without killing the process; Ctrl+C in the
@@ -64,6 +71,10 @@ class Supervisor:
 
     def request_stop(self) -> None:
         self.stop_requested.set()
+
+    def request_switch(self, server: Server) -> None:
+        """Ask the watch loop to move to this relay (checked every second)."""
+        self.pending_switch = server
 
     # -- entry point -----------------------------------------------------
     def run(self) -> Outcome:
@@ -136,6 +147,16 @@ class Supervisor:
                 self.on_connected(server, verification)
 
             result = self._watch(server, verification)
+            if isinstance(result, tuple):
+                _reason, target = result
+                self.log.info(
+                    f"watchdog: switching to a faster relay {target.label()}"
+                )
+                print(ui.step(
+                    f"switching to a faster relay: {ui.paint(target.label(), 'bold')}"
+                ))
+                pending.appendleft(target)
+                continue
             if result == "interrupted":
                 return Outcome(
                     server, verification, self.attempts, self.failovers, "interrupted"
@@ -152,19 +173,34 @@ class Supervisor:
             ))
 
     # -- watch loop ------------------------------------------------------
-    def _watch(self, server: Server, verification: Verification) -> str:
+    def _watch(self, server: Server, verification: Verification) -> str | tuple[str, Server]:
         settings = self.settings
         failures = 0
         needed = max(1, settings.watchdog_failures)
         beat = time.time() + 60
         started = time.time()
         interval = max(1, settings.watchdog_interval)
+        next_better = time.time() + self.switch_interval
         line = ui.StatusLine()  # live footer: badge + endpoint + egress + countdown
 
         while True:
-            if not self._idle(
+            idle = self._idle(
                 line, interval, server, verification, failures, needed, started
-            ):
+            )
+            if idle == "switch":
+                target = self.pending_switch
+                self.pending_switch = None
+                line.close()
+                print()
+                if target is None:
+                    continue
+                self.log.info(f"watchdog: switching to {target.label()}")
+                try:
+                    self.driver.stop()
+                except (TunnelError, VpncmdError) as exc:
+                    self.log.warn(f"watchdog: stop before switch: {exc}")
+                return ("switch", target)
+            if not idle:
                 line.close()
                 print()
                 print(ui.warn(
@@ -173,6 +209,25 @@ class Supervisor:
                 ))
                 self.log.info("watchdog: interrupted by the user; tunnel left up")
                 return "interrupted"
+
+            if self.better is not None and time.time() >= next_better:
+                next_better = time.time() + self.switch_interval
+                try:
+                    candidate = self.better(server)
+                except Exception as exc:
+                    candidate = None
+                    self.log.warn(f"watchdog: fastest check failed: {exc}")
+                if candidate is not None and candidate.ip != server.ip:
+                    line.close()
+                    print()
+                    self.log.info(
+                        f"watchdog: faster relay {candidate.label()}; switching"
+                    )
+                    try:
+                        self.driver.stop()
+                    except (TunnelError, VpncmdError) as exc:
+                        self.log.warn(f"watchdog: stop before switch: {exc}")
+                    return ("switch", candidate)
 
             try:
                 snapshot = self.driver.inspect(server, verification.baseline_ip)
@@ -225,12 +280,14 @@ class Supervisor:
         failures: int,
         needed: int,
         started: float,
-    ) -> bool:
+    ) -> bool | str:
         """Sleep between checks in 1s ticks, redrawing the footer each tick."""
         deadline = time.time() + interval
         while True:
             if self.stop_requested.is_set():
                 return False
+            if self.pending_switch is not None:
+                return "switch"
             remaining = deadline - time.time()
             if remaining <= 0:
                 return True

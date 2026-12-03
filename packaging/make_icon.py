@@ -4,8 +4,9 @@
 
 Writes two multi-size ``.ico`` files into ``vpngate/``:
 
-* ``icon.ico``         idle: a blue shield badge with a keyhole
-* ``icon-active.ico``  connected: the same badge in green
+* ``icon.ico``         the app icon: a blue shield badge with a keyhole
+* ``icon-active.ico``  tray, connected: the same badge in green
+* ``icon-offline.ico`` tray, not connected: the same badge in red
 
 Each file carries 16, 20, 24, 32, 40, 48, 64, 128 and 256 px frames as 32-bit
 DIBs (the format Explorer, the taskbar and Shell_NotifyIcon all read), so one
@@ -29,6 +30,7 @@ SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 IDLE = ((0x3A, 0x8B, 0xF6), (0x1B, 0x4E, 0xB8))
 ACTIVE = ((0x3F, 0xC1, 0x7A), (0x18, 0x7A, 0x45))
+OFFLINE = ((0xF0, 0x62, 0x5D), (0xA8, 0x2A, 0x2A))
 WHITE = (0xF4, 0xF9, 0xFF)
 
 
@@ -198,7 +200,8 @@ def preview(path: Path, size: int = 32) -> None:
 def main() -> int:
     write_ico(OUT_DIR / "icon.ico", IDLE)
     write_ico(OUT_DIR / "icon-active.ico", ACTIVE)
-    for name in ("icon.ico", "icon-active.ico"):
+    write_ico(OUT_DIR / "icon-offline.ico", OFFLINE)
+    for name in ("icon.ico", "icon-active.ico", "icon-offline.ico"):
         size = (OUT_DIR / name).stat().st_size
         print(f"wrote vpngate/{name}  ({size // 1024} KiB, {len(SIZES)} frames)")
     return 0

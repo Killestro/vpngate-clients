@@ -7,30 +7,30 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="app">
     <aside class="rail">
+      <button type="button" class="rail-toggle" id="rail-toggle" aria-expanded="true" title="Collapse navigation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12l4.6-4.6Z"/></svg>
+      </button>
+
       <div class="brand">
         <img src="logo.svg" alt="" width="30" height="30">
-        <div>
+        <div class="brand-text">
           <div class="brand-name">VPnGate</div>
           <div class="brand-sub">VPNGate client</div>
         </div>
       </div>
 
       <nav class="nav" aria-label="Sections">
-        <button type="button" class="nav-item active" data-page="overview">
+        <button type="button" class="nav-item active" data-page="overview" title="Overview">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg>
           <span>Overview</span>
         </button>
-        <button type="button" class="nav-item" data-page="servers">
+        <button type="button" class="nav-item" data-page="servers" title="Relays">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v5H4V5Zm0 9h16v5H4v-5Zm3-6.5h2v-1H7v1Zm0 9h2v-1H7v1Z"/></svg>
           <span>Relays</span>
         </button>
-        <button type="button" class="nav-item" data-page="settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Zm9 5.1v-3.2l-2.2-.5a7 7 0 0 0-.7-1.7l1.2-1.9-2.3-2.3-1.9 1.2a7 7 0 0 0-1.7-.7L13.6 3h-3.2l-.5 2.2a7 7 0 0 0-1.7.7L6.3 4.7 4 7l1.2 1.9a7 7 0 0 0-.7 1.7L2.3 11v3.2l2.2.5a7 7 0 0 0 .7 1.7L4 18.3l2.3 2.3 1.9-1.2a7 7 0 0 0 1.7.7l.5 2.2h3.2l.5-2.2a7 7 0 0 0 1.7-.7l1.9 1.2 2.3-2.3-1.2-1.9a7 7 0 0 0 .7-1.7l2.2-.5Z"/></svg>
-          <span>Settings</span>
-        </button>
-        <button type="button" class="nav-item" data-page="diagnostics">
+        <button type="button" class="nav-item" data-page="diagnostics" title="Diagnostics">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2-6 3 12 2.5-6H21v-2h-5.2L14 16 11 4 7.7 11H3v2Z"/></svg>
           <span>Diagnostics</span>
         </button>
@@ -38,8 +38,15 @@
 
       <div class="rail-foot">
         <div class="rail-chip" id="admin-chip">Standard user</div>
-        <div class="rail-meta"><span id="version">v1.0.1</span><span class="dot-sep">·</span><span id="feed-age">feed -</span></div>
+        <div class="rail-meta"><span id="version">v1.1.0</span><span class="dot-sep">·</span><span id="feed-age">feed -</span></div>
         <button type="button" class="link" id="open-log-folder">Open log folder</button>
+      </div>
+
+      <div class="nav-bottom">
+        <button type="button" class="nav-item" data-page="settings" title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Zm9 5.1v-3.2l-2.2-.5a7 7 0 0 0-.7-1.7l1.2-1.9-2.3-2.3-1.9 1.2a7 7 0 0 0-1.7-.7L13.6 3h-3.2l-.5 2.2a7 7 0 0 0-1.7.7L6.3 4.7 4 7l1.2 1.9a7 7 0 0 0-.7 1.7L2.3 11v3.2l2.2.5a7 7 0 0 0 .7 1.7L4 18.3l2.3 2.3 1.9-1.2a7 7 0 0 0 1.7.7l.5 2.2h3.2l.5-2.2a7 7 0 0 0 1.7-.7l1.9 1.2 2.3-2.3-1.2-1.9a7 7 0 0 0 .7-1.7l2.2-.5Z"/></svg>
+          <span>Settings</span>
+        </button>
       </div>
     </aside>
 
@@ -49,7 +56,7 @@
           <h1 id="page-title">Overview</h1>
           <p class="sub" id="page-sub">Your connection at a glance</p>
         </div>
-        <div class="pill" id="pill"><span class="dot"></span><span id="pill-text">Disconnected</span></div>
+        <div class="pill" id="pill"><span class="dot"></span><img class="flag" id="pill-flag" alt="" hidden><span id="pill-text">Disconnected</span></div>
       </header>
 
       <div class="content" id="content">
@@ -57,7 +64,7 @@
           <div class="hero" id="hero">
             <div class="hero-main">
               <div class="state-line"><span class="dot" id="hero-dot"></span><span id="hero-state">Disconnected</span></div>
-              <h2 class="state-title" id="hero-title">Not connected</h2>
+              <h2 class="state-title"><img class="flag flag-lg" id="hero-flag" alt="" hidden><span id="hero-title">Not connected</span></h2>
               <div class="server-line" id="hero-server">Route this PC through a volunteer VPNGate relay.</div>
               <div class="hero-facts">
                 <div><span class="fact-label">Tunnel IP</span><span class="fact-value mono" id="fact-adapter">-</span></div>
@@ -73,7 +80,24 @@
                 <span id="power-label">Connect</span>
               </button>
               <label class="stay"><input type="checkbox" id="stay-connected" checked><span>Stay connected</span></label>
+              <label class="stay"><input type="checkbox" id="auto-switch-fastest"><span>Auto switch to fastest</span></label>
+              <div class="country-pick">
+                <label class="country-label" for="home-country">Country</label>
+                <select id="home-country" aria-describedby="home-country-note">
+                  <option value="">Fastest (any country)</option>
+                </select>
+                <p class="country-note" id="home-country-note">Automatic connects and failover stay in this country. If no relay is available there, the fastest relay anywhere is used and you are notified.</p>
+              </div>
             </div>
+          </div>
+
+          <div class="action-strip">
+            <button type="button" class="ghost" id="fastest-refresh">
+              <span class="spinner" aria-hidden="true"></span>
+              <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+              <span>Refresh &amp; connect fastest</span>
+            </button>
+            <span class="fastest-note" id="fastest-note">Checks whether a faster relay exists. Switches only when one does.</span>
           </div>
 
           <div class="grid-4">
@@ -107,12 +131,16 @@
             <canvas id="graph" height="132"></canvas>
           </div>
 
-          <div class="card">
+          <div class="card details-card">
             <div class="card-head">
               <h3>Connection details</h3>
-              <button type="button" class="ghost small" id="copy-details">Copy</button>
+              <div class="head-actions">
+                <button type="button" class="ghost small" id="details-toggle" aria-pressed="false">Show details</button>
+                <button type="button" class="ghost small" id="copy-details">Copy</button>
+              </div>
             </div>
-            <dl class="details" id="details"></dl>
+            <p class="details-hint" id="details-hint">Sensitive values are hidden. Show details when you need the IPs, route or log path.</p>
+            <dl class="details is-hidden" id="details"></dl>
           </div>
         </section>
 
@@ -120,29 +148,43 @@
           <div class="toolbar">
             <input type="search" id="server-search" placeholder="Search country, host or IP" autocomplete="off">
             <select id="server-country" aria-label="Country"><option value="">All countries</option></select>
-            <select id="server-sort" aria-label="Sort">
+            <select id="server-sort" aria-label="Sort preset">
               <option value="score">Recommended</option>
               <option value="latency">Lowest ping</option>
               <option value="speed">Fastest node</option>
               <option value="sessions">Fewest sessions</option>
             </select>
+            <button type="button" class="auto-toggle on" id="auto-refresh" aria-pressed="true" title="Refresh this list automatically">
+              <span class="dot"></span><span id="auto-refresh-label">Auto</span>
+            </button>
             <div class="spacer"></div>
+            <span class="relay-count" id="relay-count">-</span>
+            <span class="feed-updated" id="feed-updated">Updated -</span>
             <button type="button" class="ghost" id="ping-all">Measure ping</button>
-            <button type="button" class="ghost" id="refresh-feed">Refresh feed</button>
+            <button type="button" class="ghost" id="refresh-feed">
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Refresh feed</span>
+            </button>
           </div>
           <div class="card flush">
-            <table class="table">
+            <table class="table" id="server-table">
               <thead>
                 <tr>
-                  <th>Country</th><th>Endpoint</th><th class="num">Ping</th>
-                  <th class="num">Speed</th><th class="num">Sessions</th><th class="num">Score</th><th></th>
+                  <th class="sortable" data-sort="country"><button type="button" class="sort">Country<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th class="sortable" data-sort="endpoint"><button type="button" class="sort">Endpoint<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th class="num sortable" data-sort="ping"><button type="button" class="sort">Ping<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th class="num sortable" data-sort="speed"><button type="button" class="sort">Speed<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th class="num sortable" data-sort="sessions"><button type="button" class="sort">Sessions<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th class="num sortable" data-sort="uptime"><button type="button" class="sort">Uptime<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th class="num sortable" data-sort="score"><button type="button" class="sort">Score<i class="arrow" aria-hidden="true"></i></button></th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody id="server-rows"></tbody>
             </table>
             <div class="empty" id="server-empty">Loading relays from the VPNGate feed...</div>
           </div>
-          <p class="foot-note" id="feed-note">Ping is measured from this PC when you press Measure ping; otherwise it is VPNGate's own average.</p>
+          <p class="foot-note" id="feed-note">Ping is measured from this PC when you press Measure ping; otherwise it is VPNGate's own average. Click a column name to sort; click again to reverse.</p>
         </section>
 
         <section class="page" id="page-settings">
@@ -154,6 +196,54 @@
               <button type="submit" class="primary" id="settings-save">Save changes</button>
             </div>
           </form>
+
+          <div class="about-block" id="about-block">
+            <div class="about-head">
+              <img class="about-logo" src="logo.svg" alt="" width="56" height="56">
+              <div class="about-title">
+                <h2>About VPnGate</h2>
+                <p>A Windows client for the VPNGate volunteer relay network, driving the SoftEther VPN Client.</p>
+              </div>
+              <span class="about-version" id="about-version">v1.1.0</span>
+            </div>
+
+            <div class="two">
+              <div class="card">
+                <div class="card-head">
+                  <h3>Software updates</h3>
+                  <span class="update-badge" id="update-badge">-</span>
+                </div>
+                <p class="muted body-copy" id="update-text">VPnGate checks GitHub for a newer release on startup, according to the setting. Nothing is downloaded or installed automatically.</p>
+                <div class="button-row">
+                  <button type="button" class="ghost" id="check-update">Check for updates</button>
+                  <button type="button" class="ghost" id="open-update" hidden>Open release page</button>
+                </div>
+                <div class="inline-note" id="update-note"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><h3>About this build</h3></div>
+                <dl class="about-list">
+                  <div><dt>Author</dt><dd>Karan Shingare <span class="muted">(@Killestro)</span></dd></div>
+                  <div><dt>Version</dt><dd id="about-version-row">1.1.0</dd></div>
+                  <div><dt>License</dt><dd>MIT</dd></div>
+                  <div><dt>Tunnel</dt><dd>SoftEther VPN Client 4.44</dd></div>
+                  <div><dt>Relay data</dt><dd>VPNGate, University of Tsukuba</dd></div>
+                  <div><dt>Flags</dt><dd>flag-icons (MIT), bundled locally</dd></div>
+                </dl>
+                <div class="button-row">
+                  <button type="button" class="ghost small" id="open-repo">Repository</button>
+                  <button type="button" class="ghost small" id="open-vpngate">VPNGate</button>
+                  <button type="button" class="ghost small danger" id="quit-app">Quit VPnGate</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>Privacy</h3></div>
+              <p class="muted body-copy">No telemetry, no accounts, no crash reporting. The app contacts vpngate.net for the relay list, its mirror when the site is unreachable, a public-IP endpoint to verify the tunnel, and GitHub when an update check runs. Settings and logs stay on this PC.</p>
+            </div>
+          </div>
         </section>
 
         <section class="page" id="page-diagnostics">
@@ -200,6 +290,19 @@
   </div>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-text">
+      <div class="modal-icon" id="modal-icon" aria-hidden="true">!</div>
+      <h2 id="modal-title">Are you sure?</h2>
+      <p id="modal-text"></p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="modal-cancel">Cancel</button>
+        <button type="button" class="primary" id="modal-ok">Continue</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>

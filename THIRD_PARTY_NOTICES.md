@@ -12,6 +12,7 @@ app bundles the components below; their licenses apply to those parts.
 | [pywebview](https://pywebview.flowrl.com/) | BSD 3-Clause | Hosts the HTML UI in a native window |
 | [pythonnet](https://pythonnet.github.io/) / [clr-loader](https://github.com/pythonnet/clr-loader) | MIT | Bridges to the .NET WebView2 control |
 | [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Microsoft software license terms; the Evergreen runtime is installed by Microsoft, and `WebView2Loader.dll` is redistributable under the SDK terms | Renders the interface |
+| [flag-icons](https://github.com/lipis/flag-icons) country flags | MIT | The 252 flag PNGs in `vpngate/web/flags/`, resized from the project's 4:3 artwork and bundled locally. They are flag images, not project branding |
 
 The generated `vpngate/icon.ico` and `vpngate/icon-active.ico` are produced by
 `packaging/make_icon.py` for this project and carry no third-party artwork.

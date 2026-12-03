@@ -28,6 +28,33 @@
   let dirty = new Set();
   let lastNotice = 0;
   let graphSeries = { down: [], up: [] };
+  let sortKey = "score";
+  let sortDir = "desc";
+  let detailsVisible = false;
+  let serversLoading = false;
+  let lastServersLoad = 0;
+  let lastCountriesLoad = 0;
+  let updateInfo = null;
+  let lastFastestId = 0;
+
+  const DEFAULT_PRIMARY = "#42c983";
+  const DEFAULT_SECONDARY = "#4c9aff";
+
+  const SORT_DEFAULT_DIR = {
+    country: "asc",
+    endpoint: "asc",
+    ping: "asc",
+    speed: "desc",
+    sessions: "asc",
+    uptime: "desc",
+    score: "desc",
+  };
+
+  try {
+    detailsVisible = localStorage.getItem("vpngate.details") === "1";
+  } catch (err) {
+    detailsVisible = false;
+  }
 
   // ---------- transport ----------
 
@@ -101,6 +128,97 @@
     return [`${ms} ms`, ms < 90 ? "fast" : ms > 220 ? "slow" : ""];
   }
 
+  function uptimeLabel(seconds) {
+    const total = Number(seconds) || 0;
+    if (total <= 0) return "-";
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    if (days) return `${days}d ${hours}h`;
+    if (hours) return `${hours}h`;
+    return `${Math.max(1, Math.round(total / 60))}m`;
+  }
+
+  function clockTime(epoch) {
+    if (!epoch) return "-";
+    try {
+      return new Date(epoch * 1000).toLocaleTimeString([], {
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      });
+    } catch (err) {
+      return "-";
+    }
+  }
+
+  // ---------- theme ----------
+
+  function normaliseHex(value, fallback) {
+    const text = String(value || "").trim();
+    return /^#[0-9a-fA-F]{6}$/.test(text) ? text.toLowerCase() : fallback;
+  }
+
+  function hexParts(hex) {
+    const value = normaliseHex(hex, DEFAULT_PRIMARY).slice(1);
+    return [0, 2, 4].map((at) => parseInt(value.slice(at, at + 2), 16));
+  }
+
+  function scaleHex(hex, factor) {
+    return `#${hexParts(hex).map((part) =>
+      Math.max(0, Math.min(255, Math.round(part * factor)))
+        .toString(16).padStart(2, "0")).join("")}`;
+  }
+
+  function rgbaOf(hex, alpha) {
+    const [r, g, b] = hexParts(hex);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function isLight(hex) {
+    const [r, g, b] = hexParts(hex).map((part) => part / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.58;
+  }
+
+  function applyTheme(primary, secondary) {
+    const p = normaliseHex(primary, DEFAULT_PRIMARY);
+    const s = normaliseHex(secondary, DEFAULT_SECONDARY);
+    const root = document.documentElement.style;
+    root.setProperty("--primary", p);
+    root.setProperty("--primary-strong", scaleHex(p, 0.82));
+    root.setProperty("--primary-dark", scaleHex(p, 0.38));
+    root.setProperty("--primary-soft", rgbaOf(p, 0.14));
+    root.setProperty("--primary-line", rgbaOf(p, 0.42));
+    root.setProperty("--primary-glow", rgbaOf(p, 0.16));
+    root.setProperty("--on-primary", isLight(p) ? "#07150e" : "#ffffff");
+    root.setProperty("--secondary", s);
+    root.setProperty("--secondary-strong", scaleHex(s, 0.82));
+    root.setProperty("--secondary-soft", rgbaOf(s, 0.14));
+    root.setProperty("--secondary-line", rgbaOf(s, 0.4));
+  }
+
+  function previewTheme() {
+    const primary = control("primary_color");
+    const secondary = control("secondary_color");
+    if (!primary && !secondary) return;
+    applyTheme(
+      primary ? primary.value : (snapshot && snapshot.settings.primary_color),
+      secondary ? secondary.value : (snapshot && snapshot.settings.secondary_color),
+    );
+  }
+
+  // ---------- flags ----------
+
+  function setFlag(image, code) {
+    const cc = String(code || "").trim().toLowerCase();
+    if (!/^[a-z]{2}$/.test(cc)) {
+      image.hidden = true;
+      image.removeAttribute("src");
+      return;
+    }
+    image.onerror = () => { image.hidden = true; };
+    image.src = `flags/${cc}.png`;
+    image.alt = "";
+    image.hidden = false;
+  }
+
   // ---------- toasts ----------
 
   function toast(title, body, kind) {
@@ -111,6 +229,52 @@
     host.appendChild(node);
     setTimeout(() => node.remove(), 5200);
   }
+
+  // ---------- modal ----------
+
+  let modalResolver = null;
+
+  function closeModal(result) {
+    const host = $("modal");
+    host.classList.remove("open");
+    setTimeout(() => {
+      host.hidden = true;
+      const resolve = modalResolver;
+      modalResolver = null;
+      if (resolve) resolve(result);
+    }, 150);
+  }
+
+  function ask(options) {
+    const config = options || {};
+    return new Promise((resolve) => {
+      modalResolver = resolve;
+      $("modal-title").textContent = config.title || "Are you sure?";
+      $("modal-text").textContent = config.text || "";
+      $("modal-ok").textContent = config.ok || "Continue";
+      $("modal-cancel").textContent = config.cancel || "Cancel";
+      const icon = $("modal-icon");
+      icon.textContent = config.tone === "danger" ? "!" : "?";
+      icon.className = `modal-icon ${config.tone || "warn"}`;
+      const host = $("modal");
+      host.hidden = false;
+      requestAnimationFrame(() => host.classList.add("open"));
+      setTimeout(() => $("modal-ok").focus(), 30);
+    });
+  }
+
+  $("modal-ok").addEventListener("click", () => closeModal(true));
+  $("modal-cancel").addEventListener("click", () => closeModal(false));
+  $("modal").addEventListener("click", (event) => {
+    if (event.target === $("modal")) closeModal(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if ($("modal").hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeModal(false);
+    }
+  });
 
   // ---------- navigation ----------
 
@@ -126,7 +290,11 @@
     $("page-title").textContent = title;
     $("page-sub").textContent = sub;
     if (next === "servers") loadServers();
-    if (next === "settings") ensureSettings();
+    if (next === "overview" && !countries.length) loadCountries();
+    if (next === "settings") {
+      ensureSettings();
+      renderUpdate(updateInfo || (snapshot && snapshot.update), Boolean(snapshot && snapshot.update_checking));
+    }
     if (next === "diagnostics") {
       loadLog();
       // The page exists to answer "is this PC ready?"; check once on arrival.
@@ -140,6 +308,30 @@
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.addEventListener("click", () => go(item.dataset.page));
   });
+
+  function setNavCollapsed(collapsed, persist) {
+    $("app").classList.toggle("nav-collapsed", collapsed);
+    const button = $("rail-toggle");
+    button.setAttribute("aria-expanded", String(!collapsed));
+    button.title = collapsed ? "Expand navigation" : "Collapse navigation";
+    if (persist !== false) {
+      try {
+        localStorage.setItem("vpngate.nav", collapsed ? "1" : "0");
+      } catch (err) {
+        // Storage is optional; the panel still collapses for this session.
+      }
+    }
+  }
+
+  $("rail-toggle").addEventListener("click", () => {
+    setNavCollapsed(!$("app").classList.contains("nav-collapsed"));
+  });
+
+  try {
+    setNavCollapsed(localStorage.getItem("vpngate.nav") === "1", false);
+  } catch (err) {
+    setNavCollapsed(false, false);
+  }
 
   // ---------- state render ----------
 
@@ -161,6 +353,7 @@
 
     $("pill").className = `pill ${tone}`;
     $("pill-text").textContent = label;
+    setFlag($("pill-flag"), status.connected ? server.country : "");
 
     $("version").textContent = `v${data.version || ""}`;
     const chip = $("admin-chip");
@@ -185,6 +378,7 @@
     } else {
       $("hero-title").textContent = "Not connected";
     }
+    setFlag($("hero-flag"), status.state === "connected" ? server.country : "");
 
     const bits = [];
     if (server.endpoint) bits.push(server.endpoint);
@@ -245,41 +439,103 @@
     }
     $("feed-age").textContent = feedNote || "feed -";
 
+    $("about-version").textContent = `v${data.version || ""}`;
+    $("about-version-row").textContent = data.version || "-";
+    syncHomeCountry(settings.home_country || "");
+    syncAutoToggle(settings.auto_refresh_feed !== false);
+    syncAutoSwitchFastest(settings.auto_switch_fastest === true);
+    // Do not overwrite a live colour preview while the Settings form is dirty.
+    if (!(page === "settings" && dirty.size)) {
+      applyTheme(settings.primary_color, settings.secondary_color);
+    }
+    renderFastest(data.fastest);
+    if (data.update && (updateInfo === null || data.update.checked_at > (updateInfo.checked_at || 0))) {
+      updateInfo = data.update;
+    }
+    if (data.update || updateInfo) {
+      renderUpdate(updateInfo, Boolean(data.update_checking));
+    }
+
     const notice = data.notice || {};
     if (notice.id && notice.id !== lastNotice) {
       lastNotice = notice.id;
       if (notice.text) {
         const kind = notice.kind === "error" ? "error"
-          : notice.kind === "warning" ? "warn"
-            : notice.kind === "connected" ? "ok" : "";
-        toast(kind === "ok" ? "Connected" : kind === "error" ? "Problem" : kind === "warn" ? "Heads up" : "VPnGate",
-          notice.text, kind);
+          : notice.kind === "warning" || notice.kind === "fallback" ? "warn"
+            : notice.kind === "connected" || notice.kind === "switched" ? "ok"
+              : notice.kind === "update" ? "ok" : "";
+        const title = notice.kind === "connected" ? "Connected"
+          : notice.kind === "switched" ? "Switched relay"
+            : notice.kind === "fallback" ? "Country fallback"
+              : notice.kind === "update" ? "Update available"
+                : notice.kind === "error" ? "Problem"
+                  : notice.kind === "warning" ? "Heads up" : "VPnGate";
+        toast(title, notice.text, kind);
       }
     }
   }
 
+  function syncAutoSwitchFastest(on) {
+    const box = $("auto-switch-fastest");
+    if (box && document.activeElement !== box) box.checked = on;
+  }
+
+  function renderFastest(info) {
+    if (!info || !info.id || info.id === lastFastestId) return;
+    lastFastestId = info.id;
+    const note = $("fastest-note");
+    note.textContent = info.detail || "";
+    const tone = info.action === "switch" ? "switch"
+      : info.action === "keep" ? "ok"
+        : info.action === "error" ? "bad" : "";
+    note.className = `fastest-note ${tone}`.trim();
+  }
+
+  function syncHomeCountry(wanted) {
+    const select = $("home-country");
+    const value = (wanted || "").toUpperCase();
+    if (value && !Array.from(select.options).some((option) => option.value === value)) {
+      const option = el("option", null, `${value} (no relays right now)`);
+      option.value = value;
+      select.appendChild(option);
+    }
+    if (document.activeElement !== select && select.value !== value) select.value = value;
+  }
+
+  const DETAIL_ROWS = [
+    ["Server", (status) => (status.server ? status.server.endpoint : "-"), true, true],
+    ["Tunnel IP", (status) => status.adapter_ip, true, true],
+    ["Public IP", (status) => status.egress_ip, true, true],
+    ["Default route", (status) => status.default_route, false, true],
+    ["Pre-connect IP", (status) => status.baseline_ip, true, true],
+    ["Uptime", (status) => (status.connected ? duration(status.uptime_seconds) : "-"), false, false],
+    ["Auto-failover", (status) => (status.watching ? "Watching" : "Off"), false, false],
+    ["IPv6", (status) => (status.ipv6_contained ? "Contained by firewall" : "Leaves via your ISP"), false, false],
+    ["Blacklisted", (status, data) => `${data.blacklist_size || 0} relay(s)`, false, false],
+    ["Log file", (status, data) => data.log_path, true, true],
+  ];
+
   function renderDetails(status, data) {
     const list = $("details");
-    const rows = [];
-    const add = (key, value, mono) => rows.push([key, value || "-", mono]);
-    add("Server", status.server ? status.server.endpoint : "-", true);
-    add("Tunnel IP", status.adapter_ip, true);
-    add("Public IP", status.egress_ip, true);
-    add("Default route", status.default_route, false);
-    add("Pre-connect IP", status.baseline_ip, true);
-    add("Uptime", status.connected ? duration(status.uptime_seconds) : "-", false);
-    add("Auto-failover", status.watching ? "Watching" : "Off", false);
-    add("IPv6", status.ipv6_contained ? "Contained by firewall" : "Leaves via your ISP", false);
-    add("Blacklisted", `${data.blacklist_size || 0} relay(s)`, false);
-    add("Log file", data.log_path, true);
-    list.replaceChildren(...rows.map(([key, value, mono]) => {
+    list.classList.toggle("is-hidden", !detailsVisible);
+    list.replaceChildren(...DETAIL_ROWS.map(([key, value, mono, sensitive]) => {
       const row = el("div");
       row.appendChild(el("dt", null, key));
-      const dd = el("dd", mono ? "mono" : null, String(value));
-      dd.title = String(value);
+      const masked = sensitive && !detailsVisible;
+      const text = masked ? "Hidden" : String(value(status, data) || "-");
+      const dd = el("dd", [mono ? "mono" : "", masked ? "masked" : ""].filter(Boolean).join(" "), text);
+      dd.title = masked ? "Sensitive value hidden - use Show details" : String(text);
       row.appendChild(dd);
       return row;
     }));
+    const toggle = $("details-toggle");
+    toggle.textContent = detailsVisible ? "Hide details" : "Show details";
+    toggle.setAttribute("aria-pressed", String(detailsVisible));
+    toggle.classList.toggle("revealed", detailsVisible);
+    $("details-hint").textContent = detailsVisible
+      ? "Sensitive values are visible. Hide them again when you are done."
+      : "Sensitive values are hidden. Show details when you need the IPs, route or log path.";
+    $("copy-details").disabled = !detailsVisible;
   }
 
   // ---------- graph ----------
@@ -327,6 +583,10 @@
       return line;
     };
 
+    const styles = getComputedStyle(document.documentElement);
+    const downColour = normaliseHex(styles.getPropertyValue("--primary"), DEFAULT_PRIMARY);
+    const upColour = normaliseHex(styles.getPropertyValue("--secondary"), DEFAULT_SECONDARY);
+
     if (down.length > 1) {
       const downPath = path(down);
       const area = new Path2D(downPath);
@@ -334,17 +594,17 @@
       area.lineTo(offset * stepX, height);
       area.closePath();
       const gradient = ctx.createLinearGradient(0, 0, 0, height);
-      gradient.addColorStop(0, "rgba(76,154,255,0.34)");
-      gradient.addColorStop(1, "rgba(76,154,255,0.02)");
+      gradient.addColorStop(0, rgbaOf(downColour, 0.34));
+      gradient.addColorStop(1, rgbaOf(downColour, 0.02));
       ctx.fillStyle = gradient;
       ctx.fill(area);
-      ctx.strokeStyle = "#4c9aff";
+      ctx.strokeStyle = downColour;
       ctx.lineWidth = 2;
       ctx.lineJoin = "round";
       ctx.stroke(downPath);
     }
     if (up.length > 1) {
-      ctx.strokeStyle = "rgba(66,201,131,0.85)";
+      ctx.strokeStyle = rgbaOf(upColour, 0.85);
       ctx.lineWidth = 1.6;
       ctx.stroke(path(up));
     }
@@ -356,6 +616,14 @@
   // ---------- settings ----------
 
   const SETTINGS_SPEC = [
+    {
+      title: "Appearance",
+      hint: "The background stays dark. These two colours drive every highlight in the app.",
+      rows: [
+        { key: "primary_color", label: "Primary colour", hint: "Active navigation, buttons, connected states, switches and the download graph.", type: "color", presets: ["#42c983", "#2ec4b6", "#4c9aff", "#a78bfa", "#f0b429", "#f0625d"] },
+        { key: "secondary_color", label: "Secondary colour", hint: "Upload graph, links and secondary accents.", type: "color", presets: ["#4c9aff", "#22d3ee", "#f0b429", "#f472b6", "#94a3b8"] },
+      ],
+    },
     {
       title: "Connection",
       hint: "What the app does when it connects and when Windows starts.",
@@ -374,6 +642,8 @@
         { key: "exclude_countries", label: "Never use", hint: "Comma separated ISO codes to skip.", type: "list" },
         { key: "min_speed_mbps", label: "Minimum speed", hint: "Relays slower than this (Mbps, from the feed) are dropped.", type: "number", step: "0.5" },
         { key: "max_sessions", label: "Maximum sessions", hint: "Skip crowded relays above this session count.", type: "number" },
+        { key: "auto_switch_fastest", label: "Auto switch to fastest", hint: "While connected, periodically measure relays and move only when one is clearly faster.", type: "bool" },
+        { key: "fastest_check_interval", label: "Fastest check every", hint: "Seconds between automatic fastest-relay checks (minimum 60).", type: "number" },
       ],
     },
     {
@@ -384,6 +654,17 @@
         { key: "watchdog_failures", label: "Strikes before switching", hint: "Consecutive failed checks before a relay is dropped.", type: "number" },
         { key: "connect_attempts", label: "Relays to try", hint: "One-shot connects try this many relays before giving up.", type: "number" },
         { key: "blacklist_ttl", label: "Skip failed relay for", hint: "Seconds a failed relay stays out of the pool.", type: "number" },
+      ],
+    },
+    {
+      title: "Window and feed",
+      hint: "What the X button does, how the relay list stays fresh, and update checks.",
+      rows: [
+        { key: "close_action", label: "Close button", hint: "Minimize to the notification area, or warn, disconnect and quit.", type: "select", options: [["tray", "Minimize to the notification area"], ["quit", "Quit and disconnect"]] },
+        { key: "auto_refresh_feed", label: "Auto refresh relays", hint: "Reload the relay list on the Relays page without pressing Refresh feed.", type: "bool" },
+        { key: "auto_refresh_interval", label: "Refresh every", hint: "Seconds between automatic relay list refreshes (the feed cache still decides when vpngate.net is asked).", type: "number" },
+        { key: "check_updates", label: "Check for updates on startup", hint: "Ask GitHub once per launch and show a notice when a newer release exists.", type: "bool" },
+        { key: "silent_notifications", label: "Silent notifications", hint: "Suppress every Windows toast (connect, switch, fallback, updates and errors). In-app messages still appear.", type: "bool" },
       ],
     },
     {
@@ -435,6 +716,44 @@
         markDirty(spec.key);
       });
       control.appendChild(button);
+    } else if (spec.type === "select") {
+      const select = document.createElement("select");
+      select.dataset.key = spec.key;
+      (spec.options || []).forEach(([value, label]) => {
+        const option = el("option", null, label);
+        option.value = value;
+        select.appendChild(option);
+      });
+      select.addEventListener("change", () => markDirty(spec.key));
+      control.appendChild(select);
+    } else if (spec.type === "color") {
+      const wrap = el("div", "color-field");
+      const input = document.createElement("input");
+      input.type = "color";
+      input.dataset.key = spec.key;
+      const value = el("span", "color-value");
+      const sync = () => { value.textContent = String(input.value).toUpperCase(); };
+      input.addEventListener("input", () => {
+        sync();
+        markDirty(spec.key);
+        previewTheme();
+      });
+      wrap.appendChild(input);
+      wrap.appendChild(value);
+      (spec.presets || []).forEach((colour) => {
+        const swatch = el("button", "swatch");
+        swatch.type = "button";
+        swatch.style.background = colour;
+        swatch.title = colour;
+        swatch.addEventListener("click", () => {
+          input.value = colour;
+          sync();
+          markDirty(spec.key);
+          previewTheme();
+        });
+        wrap.appendChild(swatch);
+      });
+      control.appendChild(wrap);
     } else {
       const input = document.createElement("input");
       input.type = spec.type === "number" ? "number" : "text";
@@ -467,6 +786,10 @@
         node.value = "";
       } else {
         node.value = value;
+      }
+      if (node.type === "color") {
+        const label = node.parentElement.querySelector(".color-value");
+        if (label) label.textContent = String(node.value).toUpperCase();
       }
     });
   }
@@ -532,6 +855,7 @@
     if (snapshot) {
       syncSettingsForm(snapshot.settings || {});
       syncAutostart(Boolean(snapshot.autostart));
+      applyTheme(snapshot.settings.primary_color, snapshot.settings.secondary_color);
     }
     const hint = $("save-hint");
     hint.textContent = "Reverted to the saved values";
@@ -540,28 +864,64 @@
 
   // ---------- relays ----------
 
-  async function loadServers(refresh) {
-    const empty = $("server-empty");
-    empty.textContent = "Loading relays from the VPNGate feed...";
-    empty.hidden = false;
-    const sort = $("server-sort").value;
-    const country = $("server-country").value;
+  async function loadCountries() {
+    lastCountriesLoad = Date.now();
     try {
-      const result = await api(`/api/servers?sort=${encodeURIComponent(sort)}` +
-        `&country=${encodeURIComponent(country)}&limit=400${refresh ? "&refresh=1" : ""}`);
+      const result = await api("/api/countries");
+      if (result.error) return;
+      countries = result.countries || [];
+      if (!countries.length) return;
+      fillCountries();
+      syncHomeCountry((snapshot && snapshot.settings && snapshot.settings.home_country) || "");
+      feedNote = `feed ${Math.round(result.age_seconds || 0)}s old`;
+      $("feed-age").textContent = feedNote;
+    } catch (err) {
+      // The feed retries on the next automatic refresh.
+    }
+  }
+
+  async function loadServers(refresh) {
+    if (serversLoading) return;
+    serversLoading = true;
+    const empty = $("server-empty");
+    if (!servers.length) {
+      empty.textContent = "Loading relays from the VPNGate feed...";
+      empty.hidden = false;
+    }
+    const country = $("server-country").value;
+    const refreshButton = $("refresh-feed");
+    if (refresh) {
+      refreshButton.classList.add("loading");
+      refreshButton.disabled = true;
+    }
+    try {
+      const result = await api(`/api/servers?limit=400&country=${encodeURIComponent(country)}` +
+        `${refresh ? "&refresh=1" : ""}`);
       if (result.error) throw new Error(result.error);
       servers = result.servers || [];
       countries = result.countries || [];
       fillCountries();
-      feedNote = `feed ${Math.round(result.age_seconds || 0)}s old · ${result.total || 0} matching`;
+      syncHomeCountry((snapshot && snapshot.settings && snapshot.settings.home_country) || "");
+      feedNote = `feed ${Math.round(result.age_seconds || 0)}s old`;
+      $("relay-count").textContent =
+        `${Number(result.all_total || 0).toLocaleString()} relays · ` +
+        `${Number(result.total || 0).toLocaleString()} matching`;
+      $("feed-updated").textContent = `Updated ${clockTime(result.fetched_at)}`;
       renderServers();
       if (result.warnings && result.warnings.length) {
         toast("Feed warning", result.warnings[0], "warn");
       }
     } catch (err) {
-      servers = [];
-      empty.textContent = `Could not read the feed: ${err.message}`;
-      empty.hidden = false;
+      if (!servers.length) {
+        empty.textContent = `Could not read the feed: ${err.message}`;
+        empty.hidden = false;
+      }
+      $("feed-updated").textContent = "Update failed";
+    } finally {
+      serversLoading = false;
+      lastServersLoad = Date.now();
+      refreshButton.classList.remove("loading");
+      refreshButton.disabled = false;
     }
   }
 
@@ -576,6 +936,27 @@
       select.appendChild(option);
     });
     select.value = current;
+
+    // The Overview picker lists the same countries, with a fast default.
+    // Leave it alone while the user has it open.
+    const home = $("home-country");
+    if (document.activeElement === home) return;
+    const wanted = home.value ||
+      (snapshot && snapshot.settings && snapshot.settings.home_country) || "";
+    const fastest = el("option", null, "Fastest (any country)");
+    fastest.value = "";
+    home.replaceChildren(fastest);
+    countries.forEach((entry) => {
+      const option = el("option", null, `${entry.name || entry.cc} (${entry.count})`);
+      option.value = entry.cc;
+      home.appendChild(option);
+    });
+    if (wanted && !Array.from(home.options).some((option) => option.value === wanted)) {
+      const option = el("option", null, `${wanted} (no relays right now)`);
+      option.value = wanted;
+      home.appendChild(option);
+    }
+    if (wanted) home.value = wanted;
   }
 
   function visibleServers() {
@@ -587,9 +968,69 @@
         .some((value) => String(value).toLowerCase().includes(needle)));
   }
 
+  function syncAutoToggle(on) {
+    const button = $("auto-refresh");
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-pressed", String(on));
+    $("auto-refresh-label").textContent = on ? "Auto" : "Manual";
+  }
+
+  function updateSortHeaders() {
+    document.querySelectorAll("#server-table th.sortable").forEach((th) => {
+      const active = th.dataset.sort === sortKey;
+      th.classList.toggle("sorted", active);
+      th.classList.toggle("asc", active && sortDir === "asc");
+      th.classList.toggle("desc", active && sortDir === "desc");
+      th.setAttribute("aria-sort", active
+        ? (sortDir === "asc" ? "ascending" : "descending")
+        : "none");
+    });
+  }
+
+  function sortValue(server, key) {
+    if (key === "country") return String(server.country_long || server.country_short || "").toLowerCase();
+    if (key === "endpoint") return String(server.endpoint || server.ip || "").toLowerCase();
+    if (key === "ping") {
+      const value = server.latency_ms !== null && server.latency_ms !== undefined
+        ? server.latency_ms
+        : server.ping;
+      return value === null || value === undefined || !isFinite(value) ? Infinity : Number(value);
+    }
+    if (key === "speed") return Number(server.speed_mbps || 0);
+    if (key === "sessions") return Number(server.sessions || 0);
+    if (key === "uptime") return Number(server.uptime_s || 0);
+    return Number(server.score || 0);
+  }
+
+  function compareValues(a, b) {
+    if (typeof a === "string" || typeof b === "string") {
+      return String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+    }
+    const badA = !isFinite(a);
+    const badB = !isFinite(b);
+    if (badA || badB) return badA === badB ? 0 : (badA ? 1 : -1);
+    return a - b;
+  }
+
+  function sortedServers(list) {
+    const copy = list.slice();
+    copy.sort((a, b) => {
+      const left = sortValue(a, sortKey);
+      const right = sortValue(b, sortKey);
+      const numeric = typeof left !== "string" && typeof right !== "string";
+      const badLeft = numeric && !isFinite(left);
+      const badRight = numeric && !isFinite(right);
+      // Missing measurements (no ping yet) always sort last, either direction.
+      if (badLeft || badRight) return badLeft === badRight ? 0 : (badLeft ? 1 : -1);
+      const result = compareValues(left, right);
+      return sortDir === "asc" ? result : -result;
+    });
+    return copy;
+  }
+
   function renderServers() {
     const rows = $("server-rows");
-    const list = visibleServers().slice(0, 250);
+    const list = sortedServers(visibleServers()).slice(0, 250);
     const empty = $("server-empty");
     rows.replaceChildren();
     if (!list.length) {
@@ -602,15 +1043,24 @@
     }
     empty.hidden = true;
     const fragment = document.createDocumentFragment();
-    list.forEach((server) => {
-      const row = el("tr");
+    list.forEach((server, index) => {
+      const row = el("tr", "relay-row");
+      row.style.setProperty("--i", String(Math.min(index, 18)));
       const country = el("td");
       const wrap = el("div", "country");
-      wrap.appendChild(el("span", "cc", server.country_short || "--"));
+      const flag = el("img", "flag");
+      flag.width = 20;
+      flag.height = 14;
+      flag.loading = "lazy";
+      setFlag(flag, server.country_short);
+      wrap.appendChild(flag);
       wrap.appendChild(el("span", null, server.country_long || server.country_short || "Unknown"));
       country.appendChild(wrap);
+      country.title = `${server.country_long || "Unknown"} (${server.country_short || "??"})`;
       row.appendChild(country);
-      row.appendChild(el("td", "endpoint", server.endpoint || server.ip));
+      const endpoint = el("td", "endpoint", server.endpoint || server.ip);
+      endpoint.title = [server.hostname, server.operator].filter(Boolean).join(" · ") || server.ip;
+      row.appendChild(endpoint);
 
       const [pingText, pingClass] = pingCell(server.latency_ms ?? server.ping);
       const ping = el("td", `num ${pingClass}`.trim(), pingText);
@@ -618,7 +1068,14 @@
       row.appendChild(ping);
 
       row.appendChild(el("td", "num", `${server.speed_mbps ?? 0} Mbps`));
-      row.appendChild(el("td", "num", String(server.sessions ?? "-")));
+      const sessions = el("td", "num", String(server.sessions ?? "-"));
+      sessions.title = server.total_users
+        ? `${Number(server.total_users).toLocaleString()} total users`
+        : "current sessions";
+      row.appendChild(sessions);
+      const uptime = el("td", "num", uptimeLabel(server.uptime_s));
+      uptime.title = server.uptime_s ? duration(server.uptime_s) : "unknown";
+      row.appendChild(uptime);
       row.appendChild(el("td", "num", Number(server.score || 0).toLocaleString()));
 
       const cell = el("td", "num");
@@ -640,7 +1097,45 @@
 
   $("server-search").addEventListener("input", renderServers);
   $("server-country").addEventListener("change", () => loadServers());
-  $("server-sort").addEventListener("change", () => loadServers());
+  $("server-sort").addEventListener("change", () => {
+    const presets = {
+      score: ["score", "desc"],
+      latency: ["ping", "asc"],
+      speed: ["speed", "desc"],
+      sessions: ["sessions", "asc"],
+    };
+    const [key, dir] = presets[$("server-sort").value] || ["score", "desc"];
+    sortKey = key;
+    sortDir = dir;
+    updateSortHeaders();
+    renderServers();
+  });
+  document.querySelectorAll("#server-table th.sortable").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (key === sortKey) {
+        sortDir = sortDir === "asc" ? "desc" : "asc";
+      } else {
+        sortKey = key;
+        sortDir = SORT_DEFAULT_DIR[key] || "asc";
+      }
+      const preset = { score: "score", ping: "latency", speed: "speed", sessions: "sessions" }[sortKey];
+      if (preset) $("server-sort").value = preset;
+      updateSortHeaders();
+      renderServers();
+    });
+  });
+  $("auto-refresh").addEventListener("click", async () => {
+    const on = !$("auto-refresh").classList.contains("on");
+    const result = await action("/api/settings", { patch: { auto_refresh_feed: on } });
+    if (result.ok === false) return;
+    if (snapshot && snapshot.settings) snapshot.settings.auto_refresh_feed = on;
+    syncAutoToggle(on);
+    const seconds = (snapshot && snapshot.settings && snapshot.settings.auto_refresh_interval) || 60;
+    toast(on ? "Auto refresh on" : "Auto refresh off",
+      on ? `The relay list refreshes every ${seconds}s.` : "Use Refresh feed to update the list now.",
+      on ? "ok" : "");
+  });
   $("refresh-feed").addEventListener("click", () => loadServers(true));
   $("ping-all").addEventListener("click", async (event) => {
     const button = event.currentTarget;
@@ -667,6 +1162,111 @@
       button.disabled = false;
       button.textContent = label;
     }
+  });
+
+  $("home-country").addEventListener("change", async (event) => {
+    const code = event.target.value;
+    const result = await action("/api/settings", { patch: { home_country: code } });
+    if (result.ok === false) return;
+    if (snapshot && snapshot.settings) snapshot.settings.home_country = code;
+    const entry = countries.find((item) => item.cc === code) || {};
+    const place = entry.name || code;
+    toast(code ? "Country saved" : "Fastest relay saved",
+      code
+        ? `Automatic connects and failover stay in ${place} when a relay is available there.`
+        : "Automatic connects use the fastest relay in any country.",
+      "ok");
+  });
+
+  $("details-toggle").addEventListener("click", () => {
+    detailsVisible = !detailsVisible;
+    try {
+      localStorage.setItem("vpngate.details", detailsVisible ? "1" : "0");
+    } catch (err) {
+      // A locked-down WebView may refuse storage; the toggle still works.
+    }
+    if (snapshot) renderDetails(snapshot.status || {}, snapshot);
+  });
+
+  // ---------- about ----------
+
+  function renderUpdate(update, checking) {
+    const badge = $("update-badge");
+    const note = $("update-note");
+    const open = $("open-update");
+    if (checking) {
+      badge.textContent = "Checking...";
+      badge.className = "update-badge busy";
+      open.hidden = true;
+      return;
+    }
+    if (!update) {
+      badge.textContent = "Not checked";
+      badge.className = "update-badge";
+      note.textContent = "";
+      open.hidden = true;
+      return;
+    }
+    if (update.error && !update.available) {
+      badge.textContent = update.ok ? "No release yet" : "Check failed";
+      badge.className = "update-badge warn";
+      note.textContent = update.error;
+      open.hidden = true;
+      return;
+    }
+    if (update.available) {
+      badge.textContent = `v${update.latest} available`;
+      badge.className = "update-badge new";
+      const published = update.published_at
+        ? ` Published ${new Date(update.published_at).toLocaleDateString()}.`
+        : "";
+      note.textContent = `You have v${update.current}.${published}`;
+      open.hidden = false;
+    } else {
+      badge.textContent = "Up to date";
+      badge.className = "update-badge ok";
+      note.textContent = `You have the latest release (v${update.current}).`;
+      open.hidden = true;
+    }
+  }
+
+  $("check-update").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Checking...";
+    renderUpdate(null, true);
+    try {
+      const result = await api("/api/update", {});
+      updateInfo = result;
+      renderUpdate(result, false);
+      if (result.available) toast("Update available", `VPnGate ${result.latest} is ready to download.`, "ok");
+      else if (result.error) toast("Update check", result.error, "warn");
+      else toast("You are up to date", `VPnGate ${result.current} is the latest release.`, "ok");
+    } catch (err) {
+      renderUpdate({ error: err.message, available: false, current: (snapshot && snapshot.version) || "" }, false);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Check for updates";
+    }
+  });
+
+  $("open-update").addEventListener("click", () => action("/api/open-update", {}));
+  $("open-repo").addEventListener("click", () => action("/api/open-url", {
+    url: "https://github.com/Killestro/vpngate-windows",
+  }));
+  $("open-vpngate").addEventListener("click", () => action("/api/open-url", {
+    url: "https://www.vpngate.net/",
+  }));
+
+  $("quit-app").addEventListener("click", async () => {
+    const quit = await ask({
+      title: "Quit VPnGate and disconnect?",
+      text: "The tunnel is torn down first: SoftEther disconnects, the IPv4 default route is restored and any IPv6 change VPnGate made is reversed. Your normal internet connection keeps working.",
+      ok: "Quit and disconnect",
+      tone: "danger",
+    });
+    if (!quit) return;
+    await action("/api/quit", { confirm: true });
   });
 
   // ---------- diagnostics ----------
@@ -794,14 +1394,22 @@
     if (!snapshot) return;
     const status = snapshot.status || {};
     const power = $("power");
+    if (status.connected || status.state === "connecting") {
+      const leave = await ask({
+        title: "Disconnect from the relay?",
+        text: "VPnGate stops the watchdog, disconnects the tunnel, restores your IPv4 default route and reverses any IPv6 change it made. Browsing goes back to your ISP.",
+        ok: "Disconnect",
+        tone: "warn",
+      });
+      if (!leave) return;
+    }
     power.disabled = true;
     if (status.connected || status.state === "connecting") {
       await action("/api/disconnect");
     } else {
       const settings = snapshot.settings || {};
-      const preferred = settings.preferred_countries || [];
       await action("/api/connect", {
-        country: preferred[0] || "",
+        country: settings.home_country || "",
         watch: settings.stay_connected !== false,
       });
     }
@@ -813,7 +1421,53 @@
     await refresh();
   });
 
+  $("auto-switch-fastest").addEventListener("change", async (event) => {
+    const result = await action("/api/settings", {
+      patch: { auto_switch_fastest: event.target.checked },
+    });
+    if (result.ok === false) {
+      event.target.checked = !event.target.checked;
+      return;
+    }
+    if (snapshot && snapshot.settings) snapshot.settings.auto_switch_fastest = event.target.checked;
+    const note = $("fastest-note");
+    note.textContent = event.target.checked
+      ? "Automatic: relays are measured periodically and VPnGate moves only when one is clearly faster."
+      : "Automatic fastest checks are off. The button still checks on demand.";
+    note.className = "fastest-note";
+  });
+
+  $("fastest-refresh").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const note = $("fastest-note");
+    button.disabled = true;
+    button.classList.add("loading");
+    note.textContent = "Refreshing the feed and measuring the fastest relays ...";
+    note.className = "fastest-note switch";
+    try {
+      const result = await api("/api/fastest", {});
+      if (result.error) throw new Error(result.error);
+      if (result.fastest) {
+        renderFastest(result.fastest);
+      } else {
+        note.textContent = result.detail || "Fastest check finished.";
+        note.className = `fastest-note ${result.ok === false ? "bad" : ""}`.trim();
+      }
+      await refresh();
+    } catch (err) {
+      note.textContent = `Fastest check failed: ${err.message}`;
+      note.className = "fastest-note bad";
+    } finally {
+      button.disabled = false;
+      button.classList.remove("loading");
+    }
+  });
+
   $("copy-details").addEventListener("click", () => {
+    if (!detailsVisible) {
+      toast("Details are hidden", "Use Show details first - Copy never exposes masked values.", "warn");
+      return;
+    }
     const status = (snapshot && snapshot.status) || {};
     const lines = [
       `state: ${status.state}`,
@@ -862,7 +1516,19 @@
   }
 
   async function tick() {
-    if (!document.hidden) await refresh();
+    if (document.hidden) return;
+    await refresh();
+    if (page === "servers" && snapshot) {
+      const settings = snapshot.settings || {};
+      const interval = Math.max(15, Number(settings.auto_refresh_interval || 60)) * 1000;
+      if (settings.auto_refresh_feed !== false && Date.now() - lastServersLoad >= interval) {
+        loadServers(false);
+      }
+    }
+    // The feed warms in the background; pick its countries up when ready.
+    if (!countries.length && Date.now() - lastCountriesLoad > 20000) {
+      loadCountries();
+    }
   }
 
   window.addEventListener("resize", drawGraph);
@@ -873,6 +1539,13 @@
     // for this call, and so does the user's first paint.
     await refresh();
     api("/api/ready", {}).catch(() => {});
+    updateSortHeaders();
+    syncAutoToggle(true);
+    applyTheme(
+      snapshot && snapshot.settings && snapshot.settings.primary_color,
+      snapshot && snapshot.settings && snapshot.settings.secondary_color,
+    );
+    loadCountries();
     setInterval(tick, 1200);
     if (page === "servers") loadServers();
   })();

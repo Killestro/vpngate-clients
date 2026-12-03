@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, asdict, fields
 from pathlib import Path
 
@@ -56,6 +57,36 @@ class Settings:
     # checkbox both drive this one knob.
     stay_connected: bool = True
 
+    # Overview country picker: empty means "fastest anywhere". A code (JP, NL)
+    # keeps automatic connects and failover inside that country; when no relay
+    # there is usable the supervisor falls back to the fastest relay anywhere
+    # and says so in a notification.
+    home_country: str = ""
+
+    # The window's X button: "tray" hides to the notification area, "quit"
+    # asks, disconnects gracefully (route and IPv6 restored) and exits.
+    close_action: str = "tray"
+
+    # The Relays page fetches the feed again on its own; this is the interval
+    # in seconds. The feed cache TTL still decides when vpngate.net is asked.
+    auto_refresh_feed: bool = True
+    auto_refresh_interval: int = 60
+
+    # About page: check GitHub for a newer release on startup (and on demand).
+    check_updates: bool = True
+
+    # Appearance. The dark background is fixed; these two are the highlights.
+    primary_color: str = "#42c983"
+    secondary_color: str = "#4c9aff"
+
+    # Suppress Windows toasts entirely (in-app messages still appear).
+    silent_notifications: bool = False
+
+    # Relay quality: check whether a faster relay has appeared and move to it.
+    # The interval is in seconds; it only runs while connected and watching.
+    auto_switch_fastest: bool = False
+    fastest_check_interval: int = 300
+
     # Full-tunnel containment (M6). On by default: SoftEther carries no IPv6,
     # so without this every browser bypasses the tunnel over IPv6. Implemented
     # as a reversible Windows Firewall rule (one UAC prompt per session) and
@@ -83,6 +114,12 @@ class Settings:
                 "https://api.ipify.org",
                 "https://ifconfig.me/ip",
             ]
+        if (self.close_action or "").strip().lower() not in {"tray", "quit"}:
+            self.close_action = "tray"
+        self.home_country = (self.home_country or "").strip().upper()
+        self.primary_color = normalise_colour(self.primary_color, "#42c983")
+        self.secondary_color = normalise_colour(self.secondary_color, "#4c9aff")
+        self.fastest_check_interval = max(60, int(self.fastest_check_interval or 300))
 
     @property
     def config_path(self) -> Path:
@@ -93,6 +130,16 @@ class Settings:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
         return path
+
+
+_COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def normalise_colour(value: object, fallback: str) -> str:
+    text = str(value or "").strip()
+    if not text.startswith("#"):
+        text = "#" + text
+    return text.lower() if _COLOUR_RE.match(text) else fallback
 
 
 def load(path: Path | None = None) -> Settings:
