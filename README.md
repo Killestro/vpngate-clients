@@ -293,7 +293,7 @@ JAVA_HOME=$PWD/android/.toolchain/jdk android/.toolchain/gradle-8.7/bin/gradle -
 git tag -a v1.2.1 -m "VPnGate 1.2.1"
 git push origin main v1.2.1                      # the tag builds and publishes the Windows assets
 cp android/app/build/outputs/apk/debug/app-debug.apk VPnGate-TV-1.2.0.apk
-gh release upload v1.2.1 VPnGate-TV-1.2.0.apk --repo Killestro/vpngate-windows
+gh release upload v1.2.1 VPnGate-TV-1.2.0.apk --repo Killestro/vpngate-clients
 ```
 
 ### Building the TV app
