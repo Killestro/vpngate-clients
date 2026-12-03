@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The feed as a list a remote can walk; centre on a row to connect to it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical"
+    android:padding="@dimen/screen_padding">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/relays_title"
+                android:textColor="@color/text"
+                android:textSize="@dimen/text_title" />
+
+            <TextView
+                android:id="@+id/relay_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:text="@string/relays_hint"
+                android:textColor="@color/muted"
+                android:textSize="@dimen/text_small" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/relay_probe"
+            style="@style/GhostButton"
+            android:layout_marginEnd="@dimen/gap_small"
+            android:text="@string/action_probe" />
+
+        <Button
+            android:id="@+id/relay_refresh"
+            style="@style/GhostButton"
+            android:text="@string/action_refresh" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/relay_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/gap"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="@dimen/gap"
+        android:scrollbars="none" />
+</LinearLayout>

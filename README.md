@@ -165,6 +165,32 @@ Environment variables: `VPNGATE_HOME` moves the state folder, `VPNGATE_VPNCMD` p
 
 ---
 
+## Google TV app
+
+An Android build for Google TV lives in [`android/`](android/) — same engine, same
+verification rule, same failover, on a remote control instead of a mouse.
+
+Android has no system OpenVPN, so the tunnel is delegated to **OpenVPN for Android**
+(`de.blinkt.openvpn`), which the app drives through its documented external API. The
+relay list is still selected, probed and ranked here, and "connected" still means
+the OS reports a VPN transport, a public IP is readable through it, and that IP is
+not the pre-connect one.
+
+| Page | What it does |
+|---|---|
+| Overview | State, the big Connect/Disconnect button, relay, egress, latency, uptime, IPv6 warning, log tail |
+| Relays | The feed as a focusable list; measure ping on the best 60; centre a row to connect to it |
+| Settings | Country, minimum speed, max sessions, watchdog interval and failures, background/boot/auto-connect, IPv6 warning |
+| Diagnostics | OS network facts, IPv6 leak check, whether the OpenVPN client is installed and authorised, disconnect, log |
+
+Install OpenVPN for Android on the TV first, grant it access from Diagnostics once,
+then connect. The app is leanback-only, has no touch UI and requires no text entry.
+
+Build and test notes, the feature list and an honest account of what has been run on
+a device are in [docs/android-tv.md](docs/android-tv.md).
+
+---
+
 ## Build from source
 
 Running from source needs only Python 3.10+ — no packages:
@@ -250,7 +276,8 @@ vpngate/            the application
   gui.py            the original Tkinter window (ui --classic)
   traffic.py        per-adapter byte counters and rate meter
 packaging/          build sources: build_exe.py, installer.py, uninstaller, icon generator
-docs/               PLAN.md (design and milestones), progress.md (engineering log), releases/
+android/            Google TV app (Kotlin): engine/ (pure, unit-tested), session/, tunnel/, service/, UI
+docs/               PLAN.md (design and milestones), progress.md (engineering log), releases/, android-tv.md
 ```
 
 ---
@@ -259,7 +286,8 @@ docs/               PLAN.md (design and milestones), progress.md (engineering lo
 
 - **Done** — headless CLI with region and latency selection, verified connect, watchdog with failover, DNS/IPv6 leak check.
 - **Done** — WebView2 desktop client: tray with quick settings, Windows toasts, start with Windows, installer, repair, uninstaller.
-- **Next** — Android, driving OpenVPN for Android behind the same `TunnelDriver` seam.
+- **Done** — Google TV app in `android/`: relays page, verified connect, watchdog with failover, driven through OpenVPN for Android.
+- **Next** — run the Android build on a real TV and release it.
 - **Not planned for v1** — kill switch, a dedicated Windows service, multi-hop, WireGuard.
 
 ---

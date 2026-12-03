@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The desktop client's palette, kept in step so both clients look like one product. -->
+<resources>
+    <color name="bg">#141419</color>
+    <color name="bg_deep">#101014</color>
+    <color name="rail">#191921</color>
+    <color name="surface">#1C1C23</color>
+    <color name="surface_2">#232330</color>
+    <color name="surface_3">#2A2A38</color>
+    <color name="border">#2E2E3A</color>
+    <color name="border_soft">#262631</color>
+    <color name="text">#F1F1F5</color>
+    <color name="muted">#9C9CAB</color>
+    <color name="dim">#6F6F80</color>
+    <color name="accent">#4C9AFF</color>
+    <color name="accent_strong">#2F7FE8</color>
+    <color name="accent_soft">#264C9AFF</color>
+    <color name="green">#42C983</color>
+    <color name="green_soft">#2642C983</color>
+    <color name="amber">#F0B429</color>
+    <color name="amber_soft">#26F0B429</color>
+    <color name="red">#F0625D</color>
+    <color name="red_soft">#26F0625D</color>
+    <color name="white">#FFFFFF</color>
+</resources>

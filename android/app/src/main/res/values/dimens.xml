@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ten-foot UI: everything is read from a sofa, so nothing is under 16sp. -->
+<resources>
+    <dimen name="screen_padding">44dp</dimen>
+    <dimen name="card_padding">26dp</dimen>
+    <dimen name="gap">18dp</dimen>
+    <dimen name="gap_small">10dp</dimen>
+    <dimen name="radius">16dp</dimen>
+    <dimen name="radius_small">10dp</dimen>
+
+    <dimen name="text_body">18sp</dimen>
+    <dimen name="text_small">16sp</dimen>
+    <dimen name="text_label">14sp</dimen>
+    <dimen name="text_title">30sp</dimen>
+    <dimen name="text_hero">36sp</dimen>
+    <dimen name="text_stat">26sp</dimen>
+
+    <dimen name="rail_width">300dp</dimen>
+    <dimen name="control_height">64dp</dimen>
+    <dimen name="focus_stroke">2dp</dimen>
+</resources>

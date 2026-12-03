@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VPnGate TV</string>
+    <string name="app_tagline">VPNGate client</string>
+    <string name="app_subtitle">Free relays, verified from the TV</string>
+
+    <string name="nav_overview">Overview</string>
+    <string name="nav_relays">Relays</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_diagnostics">Diagnostics</string>
+
+    <string name="state_idle">Not connected</string>
+    <string name="state_connecting">Connecting</string>
+    <string name="state_connected">Connected</string>
+    <string name="state_retrying">Retrying</string>
+    <string name="state_stopped">Stopped</string>
+
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_probe">Measure ping</string>
+    <string name="action_run_checks">Run checks</string>
+    <string name="action_grant">Grant access</string>
+    <string name="action_stop_watching">Stop watching</string>
+    <string name="action_check_ipv6">Check IPv6 leak</string>
+    <string name="action_clear_log">Clear log</string>
+
+    <string name="notification_channel">Session watchdog</string>
+    <string name="notification_channel_hint">Shows the relay in use while the app is in the background</string>
+    <string name="notification_connected">Connected to %1$s \u00b7 %2$s</string>
+    <string name="notification_connecting">Finding a relay\u2026</string>
+    <string name="notification_connecting_body">Trying %1$s (attempt %2$d)</string>
+    <string name="notification_retrying">Relay failed, trying the next one</string>
+
+    <!-- Overview -->
+    <string name="overview_session">Session</string>
+    <string name="overview_activity">Recent activity</string>
+    <string name="fact_relay">Relay</string>
+    <string name="fact_egress">Egress</string>
+    <string name="fact_latency">Latency</string>
+    <string name="fact_uptime">Uptime</string>
+    <string name="value_none">\u2014</string>
+    <string name="power_hint_watching">Leaving the app keeps the tunnel up</string>
+    <string name="ipv6_warning">IPv6 still answers outside the tunnel. Turn IPv6 off on the router if that matters.</string>
+
+    <!-- Relays -->
+    <string name="relays_title">Relays</string>
+    <string name="relays_count">%1$d relays \u00b7 %2$d with a port \u00b7 %3$s</string>
+    <string name="relays_loading">Loading the feed\u2026</string>
+    <string name="relays_hint">Centre on a relay to connect to it</string>
+    <string name="relays_empty">No relay in todays feed matches the filters.</string>
+    <string name="probe_progress">Measured %1$d of %2$d relays</string>
+    <string name="probe_done">Ranked by measured latency</string>
+
+    <!-- Settings -->
+    <string name="settings_selection">Selection</string>
+    <string name="settings_failover">Failover</string>
+    <string name="settings_behaviour">Behaviour</string>
+    <string name="label_country">Preferred country</string>
+    <string name="label_speed">Minimum speed</string>
+    <string name="label_sessions">Max sessions</string>
+    <string name="label_interval">Check the tunnel every</string>
+    <string name="label_failures">Failures before switching</string>
+    <string name="value_any_country">Any country</string>
+    <string name="value_any_speed">Any speed</string>
+    <string name="value_no_limit">No limit</string>
+    <string name="value_seconds">%1$d s</string>
+    <string name="value_mbps">%1$d Mb/s or faster</string>
+    <string name="toggle_stay">Keep watching in the background</string>
+    <string name="toggle_autoconnect">Connect when the app opens</string>
+    <string name="toggle_boot">Start on boot</string>
+    <string name="toggle_ipv6">Warn about IPv6 leaks</string>
+    <string name="clear_blacklist">Clear blocked relays</string>
+    <string name="blacklist_cleared">Blocked relays cleared</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_network">Network</string>
+    <string name="diag_client">OpenVPN for Android</string>
+    <string name="diag_log">Log</string>
+    <string name="diag_not_run">Not checked yet.</string>
+    <string name="diag_client_missing">Not installed. Install OpenVPN for Android on this TV, then come back.</string>
+    <string name="diag_client_ready">Installed. Grant access once and this app can connect relays for you.</string>
+    <string name="diag_permission_granted">Access already granted.</string>
+</resources>

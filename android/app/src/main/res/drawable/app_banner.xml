@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV banner: the icon centred on the app's dark surface. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="#141419"
+                android:startColor="#232330" />
+        </shape>
+    </item>
+
+    <item
+        android:drawable="@drawable/app_icon"
+        android:gravity="center"
+        android:left="30dp"
+        android:right="30dp"
+        android:top="30dp"
+        android:bottom="30dp" />
+</layer-list>

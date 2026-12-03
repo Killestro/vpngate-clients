@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: every value is changed by one control, no text entry needed. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/screen_padding">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/nav_settings"
+            android:textColor="@color/text"
+            android:textSize="@dimen/text_title" />
+
+        <TextView
+            style="@style/CardTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap"
+            android:text="@string/settings_selection" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap_small"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/SettingRow">
+
+                <TextView
+                    style="@style/Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_country" />
+
+                <Button
+                    android:id="@+id/pick_country"
+                    style="@style/ChoiceButton"
+                    android:text="@string/value_any_country" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/SettingRow">
+
+                <TextView
+                    style="@style/Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_speed" />
+
+                <Button
+                    android:id="@+id/pick_speed"
+                    style="@style/ChoiceButton"
+                    android:text="@string/value_any_speed" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/SettingRow">
+
+                <TextView
+                    style="@style/Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_sessions" />
+
+                <Button
+                    android:id="@+id/pick_sessions"
+                    style="@style/ChoiceButton"
+                    android:text="@string/value_no_limit" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/CardTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap"
+            android:text="@string/settings_failover" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap_small"
+            android:orientation="vertical">
+
+            <LinearLayout style="@style/SettingRow">
+
+                <TextView
+                    style="@style/Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_interval" />
+
+                <Button
+                    android:id="@+id/pick_interval"
+                    style="@style/ChoiceButton"
+                    android:text="@string/value_seconds" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/SettingRow">
+
+                <TextView
+                    style="@style/Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_failures" />
+
+                <Button
+                    android:id="@+id/pick_failures"
+                    style="@style/ChoiceButton"
+                    android:text="2" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/CardTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap"
+            android:text="@string/settings_behaviour" />
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/gap_small"
+            android:orientation="vertical">
+
+            <Switch
+                android:id="@+id/toggle_stay"
+                style="@style/SwitchRow"
+                android:text="@string/toggle_stay" />
+
+            <Switch
+                android:id="@+id/toggle_autoconnect"
+                style="@style/SwitchRow"
+                android:text="@string/toggle_autoconnect" />
+
+            <Switch
+                android:id="@+id/toggle_boot"
+                style="@style/SwitchRow"
+                android:text="@string/toggle_boot" />
+
+            <Switch
+                android:id="@+id/toggle_ipv6"
+                style="@style/SwitchRow"
+                android:text="@string/toggle_ipv6" />
+
+            <Button
+                android:id="@+id/clear_blacklist"
+                style="@style/GhostButton"
+                android:layout_width="wrap_content"
+                android:layout_marginTop="@dimen/gap_small"
+                android:text="@string/clear_blacklist" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

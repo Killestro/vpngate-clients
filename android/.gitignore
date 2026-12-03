@@ -1,0 +1,10 @@
+# Android build output and local, machine-specific toolchain (see README build notes)
+.toolchain/
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
