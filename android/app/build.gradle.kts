@@ -13,8 +13,8 @@ android {
         // here needs a newer platform than the relay dashboard does.
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.1.0-tv"
+        versionCode = 2
+        versionName = "1.2.0"
     }
 
     buildTypes {

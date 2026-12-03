@@ -138,6 +138,44 @@ android/.toolchain/sdk/platform-tools/adb install -r \
   android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Try it on a PC: the Android TV emulator
+
+No television is needed for a smoke test. The same SDK in `.toolchain/sdk` can install the
+emulator and an Android TV system image (about 1.5 GB of downloads). The emulator needs hardware
+virtualisation: WHPX / Hyper-V or AEHD on Windows, KVM on Linux.
+
+```bash
+export ANDROID_HOME=$PWD/android/.toolchain/sdk
+SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+AVDM=$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager
+
+# 1. the emulator and a TV image (32-bit hosts: system-images;android-34;android-tv;x86)
+yes | $SDKM --install "emulator" "system-images;android-34;android-tv;x86_64"
+
+# 2. a TV-shaped virtual device
+echo no | $AVDM create avd -n vpngate-tv \
+  -k "system-images;android-34;android-tv;x86_64" -d tv_1080p
+
+# 3. boot it
+$ANDROID_HOME/emulator/emulator -avd vpngate-tv -no-snapshot &
+
+# 4. install and open the app
+$ANDROID_HOME/platform-tools/adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+$ANDROID_HOME/platform-tools/adb shell am start -n net.vpngate.tv/.MainActivity
+```
+
+The keyboard stands in for the remote: arrow keys are the D-pad, Enter is select, Escape is back —
+the same focus path. To exercise the tunnel, install OpenVPN for Android in the image as well
+(`adb install de.blinkt.openvpn.apk`, F-Droid); the plain `android-tv` image has no Play Store,
+and `android-tv;google_apis` has one but wants a Google account.
+
+A real set tests better than an emulator: **Settings → System → About → build number** seven times
+enables developer options, then turn on **Network debugging** and `adb connect <tv-ip>:5555`. That is
+where overscan, real remote focus and actual failover timing can be judged.
+
+Emulator caveat: Android reports no VPN transport until a client is installed, and the modelled
+network can answer the egress-IP checks differently from a television.
+
 ## What has been verified, and what has not
 
 Verified on this machine:

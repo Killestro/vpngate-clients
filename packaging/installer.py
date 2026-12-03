@@ -42,7 +42,7 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.1.0"  # must match vpngate/__init__.py; build_exe.py enforces it
+VERSION = "1.2.0"  # must match vpngate/__init__.py; build_exe.py enforces it
 
 sys.path.insert(0, str(ROOT.parent))
 
